@@ -1,0 +1,107 @@
+import { relationalStore } from '@kit.ArkData';
+import { common } from '@kit.AbilityKit';
+import { MoodRecord } from '../model/MoodEntity';
+
+const STORE_CONFIG: relationalStore.StoreConfig = {
+  name: 'MoodPalette.db',
+  securityLevel: relationalStore.SecurityLevel.S1
+};
+
+const CREATE_TABLE_SQL = 'CREATE TABLE IF NOT EXISTS MoodRecord (' +
+  'id INTEGER PRIMARY KEY AUTOINCREMENT, ' +
+  'dateStr TEXT, ' +
+  'moodType TEXT, ' +
+  'content TEXT, ' +
+  'imageUri TEXT, ' +
+  'createTime INTEGER)';
+
+export class MoodRepository {
+  private static store: relationalStore.RdbStore | null = null;
+  private static initPromise: Promise<void> | null = null;
+
+  static initDB(context: common.UIAbilityContext): Promise<void> {
+    if (MoodRepository.initPromise === null) {
+      MoodRepository.initPromise = MoodRepository.doInit(context);
+    }
+    return MoodRepository.initPromise;
+  }
+
+  private static async doInit(context: common.UIAbilityContext): Promise<void> {
+    const store = await relationalStore.getRdbStore(context, STORE_CONFIG);
+    await store.executeSql(CREATE_TABLE_SQL);
+    MoodRepository.store = store;
+  }
+
+  static async addRecord(record: MoodRecord): Promise<void> {
+    const store = MoodRepository.store;
+    if (store === null) {
+      return;
+    }
+    const sql = 'INSERT INTO MoodRecord (dateStr, moodType, content, imageUri, createTime) VALUES (?, ?, ?, ?, ?)';
+    const args: Array<relationalStore.ValueType> = [
+      record.dateStr,
+      record.moodType,
+      record.content,
+      record.imageUri,
+      record.createTime
+    ];
+    await store.executeSql(sql, args);
+  }
+
+  private static readAll(resultSet: relationalStore.ResultSet): MoodRecord[] {
+    const idIdx = resultSet.getColumnIndex('id');
+    const dateIdx = resultSet.getColumnIndex('dateStr');
+    const moodIdx = resultSet.getColumnIndex('moodType');
+    const contentIdx = resultSet.getColumnIndex('content');
+    const imageIdx = resultSet.getColumnIndex('imageUri');
+    const timeIdx = resultSet.getColumnIndex('createTime');
+    const list: MoodRecord[] = [];
+    while (resultSet.goToNextRow()) {
+      list.push(new MoodRecord(
+        resultSet.getLong(idIdx),
+        resultSet.getString(dateIdx),
+        resultSet.getString(moodIdx),
+        resultSet.getString(contentIdx),
+        resultSet.getString(imageIdx),
+        resultSet.getLong(timeIdx)
+      ));
+    }
+    return list;
+  }
+
+  static async queryByDate(dateStr: string): Promise<MoodRecord[]> {
+    const store = MoodRepository.store;
+    if (store === null) {
+      return [];
+    }
+    const predicates = new relationalStore.RdbPredicates('MoodRecord');
+    predicates.equalTo('dateStr', dateStr);
+    const resultSet = await store.query(predicates);
+    const list = MoodRepository.readAll(resultSet);
+    resultSet.close();
+    return list;
+  }
+
+  static async queryMonth(startDate: string, endDate: string): Promise<MoodRecord[]> {
+    const store = MoodRepository.store;
+    if (store === null) {
+      return [];
+    }
+    const predicates = new relationalStore.RdbPredicates('MoodRecord');
+    predicates.between('dateStr', startDate, endDate);
+    const resultSet = await store.query(predicates);
+    const list = MoodRepository.readAll(resultSet);
+    resultSet.close();
+    return list;
+  }
+
+  static async deleteRecord(id: number): Promise<void> {
+    const store = MoodRepository.store;
+    if (store === null) {
+      return;
+    }
+    const predicates = new relationalStore.RdbPredicates('MoodRecord');
+    predicates.equalTo('id', id);
+    await store.delete(predicates);
+  }
+}
