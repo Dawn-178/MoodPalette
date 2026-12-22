@@ -23,12 +23,19 @@ export class MoodService {
     await MoodRepository.deleteRecord(id);
   }
 
-  // 按 happy / calm / anxious / tired 顺序返回数量
+  // 按 happy / calm / anxious / tired 顺序返回“天数”
+  // 同一情绪同一天有多条手账时，只计 1 天
   static calcMoodCount(list: MoodRecord[]): number[] {
     const counts: number[] = [0, 0, 0, 0];
+    const daySets: Array<Array<string>> = [[], [], [], []];
     list.forEach((item: MoodRecord) => {
       const idx = MOOD_KEYS.indexOf(item.moodType);
-      if (idx >= 0) {
+      if (idx < 0) {
+        return;
+      }
+      // 该日期在该情绪下还没统计过，才算新的一天
+      if (daySets[idx].indexOf(item.dateStr) < 0) {
+        daySets[idx].push(item.dateStr);
         counts[idx] += 1;
       }
     });
