@@ -24,11 +24,13 @@ class CalendarCell {
   day: number;
   dateStr: string;
   isToday: boolean;
+  isSelected: boolean;
 
-  constructor(day: number, dateStr: string, isToday: boolean) {
+  constructor(day: number, dateStr: string, isToday: boolean, isSelected: boolean) {
     this.day = day;
     this.dateStr = dateStr;
     this.isToday = isToday;
+    this.isSelected = isSelected;
   }
 }
 
@@ -40,6 +42,7 @@ struct CalendarPage {
   @State monthTitle: string = '';
   @State cellList: CalendarCell[] = [];
   @State moodList: MoodRecord[] = [];
+  @State selectedDateStr: string = '';
 
   onPageShow(): void {
     this.refreshMonth();
@@ -58,19 +61,19 @@ struct CalendarPage {
     const year = this.currentYear;
     const month = this.currentMonth;
     const firstWeekday = new Date(year, month - 1, 1).getDay(); // 0=周日
-    const dayCount = new Date(year, month, 0).getDate();         // 当月真实天数（含闰年）
+    const dayCount = new Date(year, month, 0).getDate();
     const today = new Date();
     const todayStr = this.formatDate(today.getFullYear(), today.getMonth() + 1, today.getDate());
     const cells: CalendarCell[] = [];
     for (let i = 0; i < firstWeekday; i++) {
-      cells.push(new CalendarCell(0, 'blank-' + cells.length, false));
+      cells.push(new CalendarCell(0, 'blank-' + cells.length, false, false));
     }
     for (let d = 1; d <= dayCount; d++) {
       const dateStr = this.formatDate(year, month, d);
-      cells.push(new CalendarCell(d, dateStr, dateStr === todayStr));
+      cells.push(new CalendarCell(d, dateStr, dateStr === todayStr, dateStr === this.selectedDateStr));
     }
     while (cells.length % 7 !== 0) {
-      cells.push(new CalendarCell(0, 'blank-' + cells.length, false));
+      cells.push(new CalendarCell(0, 'blank-' + cells.length, false, false));
     }
     this.cellList = cells;
   }
@@ -92,6 +95,7 @@ struct CalendarPage {
     if (month > 12) { month = 1; year += 1; }
     this.currentYear = year;
     this.currentMonth = month;
+    this.selectedDateStr = '';
     this.refreshMonth();
   }
 
@@ -99,7 +103,26 @@ struct CalendarPage {
     const today = new Date();
     this.currentYear = today.getFullYear();
     this.currentMonth = today.getMonth() + 1;
+    this.selectedDateStr = '';
     this.refreshMonth();
+  }
+
+  // 点击顶部月份标题弹出日期选择器，可精确选到某一天
+  private showDatePicker(): void {
+    DatePickerDialog.show({
+      start: new Date(2000, 0, 1),
+      end: new Date(2100, 11, 31),
+      selected: new Date(this.currentYear, this.currentMonth - 1, 1),
+      onDateAccept: (value: Date) => {
+        const dateStr = this.formatDate(value.getFullYear(), value.getMonth() + 1, value.getDate());
+        this.selectedDateStr = dateStr;
+        this.currentYear = value.getFullYear();
+        this.currentMonth = value.getMonth() + 1;
+        this.refreshMonth();
+        // 若想选完直接进入当天详情页，可取消下面这行注释：
+        // this.goDetail(dateStr);
+      }
+    });
   }
 
   private findRecord(dateStr: string): MoodRecord | undefined {
@@ -125,9 +148,10 @@ struct CalendarPage {
     Column() {
       Row() {
         Button('<').onClick(() => { this.changeMonth(-1); })
-        Text(this.monthTitle)
+        Text(`${this.monthTitle} ▾`)
           .fontSize(20).fontWeight(FontWeight.Medium)
           .layoutWeight(1).textAlign(TextAlign.Center)
+          .onClick(() => { this.showDatePicker(); })
         Button('>').onClick(() => { this.changeMonth(1); })
       }
       .width('92%').margin({ top: 12, bottom: 6 })
@@ -157,8 +181,8 @@ struct CalendarPage {
               if (cell.day > 0) {
                 Text(cell.day.toString())
                   .fontSize(15)
-                  .fontWeight(cell.isToday ? FontWeight.Bold : FontWeight.Normal)
-                  .fontColor(cell.isToday ? '#1E88E5' : '#333333')
+                  .fontWeight((cell.isToday || cell.isSelected) ? FontWeight.Bold : FontWeight.Normal)
+                  .fontColor(cell.isToday ? '#1E88E5' : (cell.isSelected ? '#EF6C00' : '#333333'))
                 if (this.findRecord(cell.dateStr) !== undefined) {
                   Circle({ width: 6, height: 6 }).fill('#FFFFFF').margin({ top: 3 })
                 }
@@ -168,7 +192,10 @@ struct CalendarPage {
             .justifyContent(FlexAlign.Center)
             .backgroundColor(cell.day > 0 ? this.cellColor(cell) : '#00000000')
             .borderRadius(8)
-            .border({ width: cell.isToday ? 2 : 0, color: '#1E88E5' })
+            .border({
+              width: (cell.isToday || cell.isSelected) ? 2 : 0,
+              color: cell.isToday ? '#1E88E5' : '#FB8C00'
+            })
             .onClick(() => {
               if (cell.day > 0) {
                 this.goDetail(cell.dateStr);
