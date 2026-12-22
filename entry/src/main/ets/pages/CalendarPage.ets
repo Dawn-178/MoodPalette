@@ -1,7 +1,7 @@
 import { router } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
 import { MoodService } from '../service/MoodService';
-import { MoodRecord, getMoodColor } from '../model/MoodEntity';
+import { MoodRecord, MOOD_KEYS, getMoodColor } from '../model/MoodEntity';
 
 const WEEK_TITLES: string[] = ['日', '一', '二', '三', '四', '五', '六'];
 
@@ -119,19 +119,25 @@ struct CalendarPage {
         this.currentYear = value.getFullYear();
         this.currentMonth = value.getMonth() + 1;
         this.refreshMonth();
-        // 若想选完直接进入当天详情页，可取消下面这行注释：
-        // this.goDetail(dateStr);
       }
     });
   }
 
-  private findRecord(dateStr: string): MoodRecord | undefined {
-    return this.moodList.find((item: MoodRecord) => item.dateStr === dateStr);
+  // 当天出现过的情绪类型（去重，按 MOOD_KEYS 固定顺序，保证颜色块顺序稳定）
+  private getDayMoods(dateStr: string): string[] {
+    const result: string[] = [];
+    MOOD_KEYS.forEach((mood: string) => {
+      const exists = this.moodList.some((item: MoodRecord) =>
+      item.dateStr === dateStr && item.moodType === mood);
+      if (exists) {
+        result.push(mood);
+      }
+    });
+    return result;
   }
 
-  private cellColor(cell: CalendarCell): string {
-    const record = this.findRecord(cell.dateStr);
-    return record === undefined ? '#F2F3F5' : getMoodColor(record.moodType);
+  private hasRecord(dateStr: string): boolean {
+    return this.moodList.some((item: MoodRecord) => item.dateStr === dateStr);
   }
 
   private goDetail(dateStr: string): void {
@@ -177,21 +183,42 @@ struct CalendarPage {
       Grid() {
         ForEach(this.cellList, (cell: CalendarCell) => {
           GridItem() {
-            Column() {
+            Stack() {
+              // 背景层：无记录为浅灰；有记录按情绪种类均分成若干竖条
               if (cell.day > 0) {
-                Text(cell.day.toString())
-                  .fontSize(15)
-                  .fontWeight((cell.isToday || cell.isSelected) ? FontWeight.Bold : FontWeight.Normal)
-                  .fontColor(cell.isToday ? '#1E88E5' : (cell.isSelected ? '#EF6C00' : '#333333'))
-                if (this.findRecord(cell.dateStr) !== undefined) {
-                  Circle({ width: 6, height: 6 }).fill('#FFFFFF').margin({ top: 3 })
+                if (this.getDayMoods(cell.dateStr).length === 0) {
+                  Column() {}
+                  .width('100%').height('100%')
+                  .backgroundColor('#F2F3F5')
+                } else {
+                  Row() {
+                    ForEach(this.getDayMoods(cell.dateStr), (mood: string) => {
+                      Column() {}
+                      .layoutWeight(1)
+                      .height('100%')
+                      .backgroundColor(getMoodColor(mood))
+                    }, (mood: string) => `${cell.dateStr}-${mood}`)
+                  }
+                  .width('100%').height('100%')
                 }
+              }
+              // 前景层：日期数字 + 有记录的小圆点
+              if (cell.day > 0) {
+                Column() {
+                  Text(cell.day.toString())
+                    .fontSize(15)
+                    .fontWeight((cell.isToday || cell.isSelected) ? FontWeight.Bold : FontWeight.Normal)
+                    .fontColor(cell.isToday ? '#1E88E5' : (cell.isSelected ? '#EF6C00' : '#333333'))
+                  if (this.hasRecord(cell.dateStr)) {
+                    Circle({ width: 6, height: 6 }).fill('#FFFFFF').margin({ top: 3 })
+                  }
+                }
+                .justifyContent(FlexAlign.Center)
               }
             }
             .width('100%').height(56)
-            .justifyContent(FlexAlign.Center)
-            .backgroundColor(cell.day > 0 ? this.cellColor(cell) : '#00000000')
             .borderRadius(8)
+            .clip(true)
             .border({
               width: (cell.isToday || cell.isSelected) ? 2 : 0,
               color: cell.isToday ? '#1E88E5' : '#FB8C00'
