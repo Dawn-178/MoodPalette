@@ -1,6 +1,7 @@
 {
   "src": [
     "pages/CalendarPage",
-    "pages/EditMoodPage"
+    "pages/EditMoodPage",
+    "pages/StatDetailPage"
   ]
 }
