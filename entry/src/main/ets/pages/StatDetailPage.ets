@@ -1,7 +1,7 @@
 import { promptAction, router } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
 import { MoodService } from '../service/MoodService';
-import { MoodRecord, MOOD_KEYS, getMoodColor, getMoodLabel } from '../model/MoodEntity';
+import { MoodRecord, getMoodColor, getMoodLabel } from '../model/MoodEntity';
 
 class DetailParams {
   selectDate: string;
@@ -15,8 +15,6 @@ class DetailParams {
 struct StatDetailPage {
   @State selectDate: string = '';
   @State dayRecords: MoodRecord[] = [];
-  @State monthCounts: number[] = [0, 0, 0, 0];
-  @State monthLabel: string = '';
 
   aboutToAppear(): void {
     const raw = router.getParams() as DetailParams;
@@ -28,21 +26,13 @@ struct StatDetailPage {
     this.loadData();
   }
 
+  // 只加载当日记录
   private async loadData(): Promise<void> {
     if (this.selectDate.length === 0) {
       return;
     }
     await MoodService.initDatabase(getContext(this) as common.UIAbilityContext);
     this.dayRecords = await MoodService.getDailyMood(this.selectDate);
-    const parts = this.selectDate.split('-');
-    const year = Number(parts[0]);
-    const month = Number(parts[1]);
-    const count = new Date(year, month, 0).getDate();
-    const m = month < 10 ? '0' + month : '' + month;
-    const d = count < 10 ? '0' + count : '' + count;
-    this.monthLabel = `${year}年${month}月`;
-    const monthList = await MoodService.getMonthMood(`${year}-${m}-01`, `${year}-${m}-${d}`);
-    this.monthCounts = MoodService.calcMoodCount(monthList);
   }
 
   private async deleteItem(id: number): Promise<void> {
@@ -64,7 +54,7 @@ struct StatDetailPage {
 
         Text('当日记录')
           .fontSize(16).fontWeight(FontWeight.Medium)
-          .width('92%').margin({ top: 8 })
+          .width('92%').margin({ top: 8, bottom: 6 })
 
         if (this.dayRecords.length === 0) {
           Text('当日暂无手账记录').fontColor('#888888').margin(16)
@@ -87,19 +77,6 @@ struct StatDetailPage {
             .backgroundColor(getMoodColor(item.moodType))
           }, (item: MoodRecord) => item.id.toString())
         }
-
-        Divider().margin(16)
-
-        Text(`本月情绪统计（${this.monthLabel}）`)
-          .fontSize(18).fontWeight(FontWeight.Medium)
-          .width('92%')
-        ForEach(MOOD_KEYS, (key: string, index: number) => {
-          Row() {
-            Text(getMoodLabel(key)).width(90)
-            Text(`${this.monthCounts[index]} 天`)
-          }
-          .width('92%').height(32)
-        })
       }
       .width('100%').padding({ bottom: 20 })
     }
