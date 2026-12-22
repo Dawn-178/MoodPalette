@@ -19,6 +19,15 @@ class EditParams {
   }
 }
 
+class MonthStatParams {
+  year: number;
+  month: number;
+  constructor(year: number, month: number) {
+    this.year = year;
+    this.month = month;
+  }
+}
+
 // 日历格子：day=0 表示月初/月末的空白占位格
 class CalendarCell {
   day: number;
@@ -150,6 +159,14 @@ struct CalendarPage {
     router.pushUrl({ url: 'pages/EditMoodPage', params: new EditParams(dateStr) });
   }
 
+  // 跳转到本月情绪统计页，带上当前日历显示的年月
+  private goMonthStat(): void {
+    router.pushUrl({
+      url: 'pages/StatMonthPage',
+      params: new MonthStatParams(this.currentYear, this.currentMonth)
+    });
+  }
+
   build() {
     Column() {
       Row() {
@@ -163,13 +180,18 @@ struct CalendarPage {
       .width('92%').margin({ top: 12, bottom: 6 })
 
       Row() {
+        Button('本月统计')
+          .fontSize(13).height(30)
+          .backgroundColor('#EEF3F8')
+          .fontColor('#1E88E5')
+          .onClick(() => { this.goMonthStat(); })
         Button('回到今天')
           .fontSize(13).height(30)
           .backgroundColor('#EEF3F8')
           .fontColor('#1E88E5')
           .onClick(() => { this.goToday(); })
       }
-      .width('92%').justifyContent(FlexAlign.End).margin({ bottom: 6 })
+      .width('92%').justifyContent(FlexAlign.SpaceBetween).margin({ bottom: 6 })
 
       Row() {
         ForEach(WEEK_TITLES, (title: string) => {
