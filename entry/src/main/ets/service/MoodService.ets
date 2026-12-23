@@ -32,8 +32,8 @@ export class MoodService {
   }
 
   static calcMoodCount(list: MoodRecord[]): number[] {
-    const counts: number[] = [0, 0, 0, 0];
-    const daySets: Array<Array<string>> = [[], [], [], []];
+    const counts: number[] = [0, 0, 0, 0, 0, 0];
+    const daySets: Array<Array<string>> = [[], [], [], [], [], []];
     list.forEach((item: MoodRecord) => {
       const idx = MOOD_KEYS.indexOf(item.moodType);
       if (idx < 0) {

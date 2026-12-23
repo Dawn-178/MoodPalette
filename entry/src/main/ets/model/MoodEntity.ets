@@ -18,7 +18,7 @@ export class MoodRecord {
   }
 }
 
-export const MOOD_KEYS: string[] = ['happy', 'calm', 'anxious', 'tired'];
+export const MOOD_KEYS: string[] = ['happy', 'calm', 'anxious', 'tired', 'angry', 'sad'];
 
 export function getMoodColor(moodType: string): string {
   switch (moodType) {
@@ -30,6 +30,10 @@ export function getMoodColor(moodType: string): string {
       return '#9575CD';
     case 'tired':
       return '#64B5F6';
+    case 'angry':
+      return '#EF5350';
+    case 'sad':
+      return '#78909C';
     default:
       return '#F2F3F5';
   }
@@ -45,6 +49,10 @@ export function getMoodLabel(moodType: string): string {
       return '😰焦虑';
     case 'tired':
       return '😴疲惫';
+    case 'angry':
+      return '😠生气';
+    case 'sad':
+      return '😢伤心';
     default:
       return moodType;
   }

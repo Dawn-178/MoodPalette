@@ -23,8 +23,8 @@ class MonthStatParams {
 struct StatMonthPage {
   @State year: number = new Date().getFullYear();
   @State month: number = new Date().getMonth() + 1;
-  @State monthCounts: number[] = [0, 0, 0, 0];   // 各情绪天数（按日去重）
-  @State recordCounts: number[] = [0, 0, 0, 0];  // 各情绪手账条数
+  @State monthCounts: number[] = [0, 0, 0, 0, 0, 0];   // 各情绪天数（按日去重）
+  @State recordCounts: number[] = [0, 0, 0, 0, 0, 0];  // 各情绪手账条数
   @State totalDays: number = 0;
   @State totalRecords: number = 0;
   @State checkRate: number = 0;                  // 本月打卡率
@@ -119,7 +119,7 @@ struct StatMonthPage {
     this.currentStreak = info.currentStreak;
     this.longestStreak = info.longestStreak;
 
-    this.calcDominant(this.recordCounts.length > 0 ? this.recordCounts : [0, 0, 0, 0], monthList.length);
+    this.calcDominant(this.recordCounts.length > 0 ? this.recordCounts : [0, 0, 0, 0, 0, 0], monthList.length);
   }
 
   private calcDominant(counts: number[], total: number): void {
@@ -146,6 +146,10 @@ struct StatMonthPage {
         return '这个月焦虑出现得有点多，辛苦啦。试着把担心的事写下来、拆小再一步步解决，你已经很努力了，一切都会慢慢变好的。';
       case 'tired':
         return '这个月你有点累了。记得给自己留点休息时间，好好睡一觉、放松一下，休息好了才能走得更远。';
+      case 'angry':
+        return '这个月生气的时刻有点多，别憋着也别硬扛。把火气写下来、走一走、深呼吸，照顾好自己的情绪，事情会慢慢顺起来的。';
+      case 'sad':
+        return '这个月有过一些难过的时刻，抱抱你。难过是被允许的，写下来、哭一场都没关系，记得找信任的人说说话，你不是一个人。';
       default:
         return '';
     }
@@ -284,24 +288,24 @@ struct StatMonthPage {
 
             Row() {
               Text('出现过的情绪').fontSize(13).fontColor('#444444')
-              Text(`${this.moodKinds} / 4 种`).fontSize(13).fontWeight(FontWeight.Medium)
+              Text(`${this.moodKinds} / 6 种`).fontSize(13).fontWeight(FontWeight.Medium)
                 .fontColor('#1E88E5').layoutWeight(1).textAlign(TextAlign.End)
             }
             .width('100%').margin({ top: 10 })
 
-            Row() {
+            Flex({ wrap: FlexWrap.Wrap }) {
               ForEach(MOOD_KEYS, (key: string, index: number) => {
                 Row() {
                   Circle({ width: 10, height: 10 })
                     .fill(this.recordCounts[index] > 0 ? getMoodColor(key) : '#DDDDDD')
-                  Text(getMoodLabel(key)).fontSize(11)
+                  Text(getMoodLabel(key)).fontSize(12)
                     .fontColor(this.recordCounts[index] > 0 ? '#444444' : '#BBBBBB')
-                    .margin({ left: 3 })
+                    .margin({ left: 4 })
                 }
-                .layoutWeight(1)
+                .width('33%').margin({ top: 6 })
               })
             }
-            .width('100%').margin({ top: 6 })
+            .width('100%').margin({ top: 4 })
 
             Divider().color('#F0F0F0').margin({ top: 10, bottom: 10 })
 

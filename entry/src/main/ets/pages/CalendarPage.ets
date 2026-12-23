@@ -52,7 +52,7 @@ class Point {
   }
 }
 
-// 日历格子背景：1 种整格、2 种左右各半、3 种 Y 形斜切、4 种 2×2 四宫格
+// 日历格子背景：1 种整格、2 种左右各半、3 种等面积 Y 形、4 种四宫格、5 种上2下3、6 种六宫格
 @Component
 struct MoodCellBackground {
   @Prop moods: string[] = [];
@@ -96,9 +96,9 @@ struct MoodCellBackground {
       return;
     }
     if (count === 3) {
-      // Y 形斜切：交点位于格子正中；改成 h * 2 / 3 则三块面积严格相等
+      // Y 形斜切等面积：交点位于高度 2/3 处，上/左下/右下各占 1/3
       const mx = w / 2;
-      const jy = h * 0.5;
+      const jy = h * 2 / 3;
       // 上方三角
       this.fillPolygon([
         new Point(0, 0), new Point(w, 0), new Point(mx, jy)
@@ -113,17 +113,45 @@ struct MoodCellBackground {
       ], getMoodColor(this.moods[2]));
       return;
     }
-    // 4 种：2×2 四宫格，固定位置 左上/右上/左下/右下
-    const halfW = w / 2;
-    const halfH = h / 2;
-    this.ctx.fillStyle = getMoodColor(this.moods[0]);
-    this.ctx.fillRect(0, 0, halfW, halfH);
-    this.ctx.fillStyle = getMoodColor(this.moods[1]);
-    this.ctx.fillRect(halfW, 0, halfW, halfH);
-    this.ctx.fillStyle = getMoodColor(this.moods[2]);
-    this.ctx.fillRect(0, halfH, halfW, halfH);
-    this.ctx.fillStyle = getMoodColor(this.moods[3]);
-    this.ctx.fillRect(halfW, halfH, halfW, halfH);
+    if (count === 4) {
+      // 2×2 四宫格，固定位置：左上/右上/左下/右下
+      const halfW = w / 2;
+      const halfH = h / 2;
+      this.ctx.fillStyle = getMoodColor(this.moods[0]);
+      this.ctx.fillRect(0, 0, halfW, halfH);
+      this.ctx.fillStyle = getMoodColor(this.moods[1]);
+      this.ctx.fillRect(halfW, 0, halfW, halfH);
+      this.ctx.fillStyle = getMoodColor(this.moods[2]);
+      this.ctx.fillRect(0, halfH, halfW, halfH);
+      this.ctx.fillStyle = getMoodColor(this.moods[3]);
+      this.ctx.fillRect(halfW, halfH, halfW, halfH);
+      return;
+    }
+    if (count === 5) {
+      // 上排 2 块（高 0.4h）+ 下排 3 块（高 0.6h），每块面积均为 1/5
+      const topH = h * 0.4;
+      const topW = w / 2;
+      const botH = h * 0.6;
+      const botW = w / 3;
+      this.ctx.fillStyle = getMoodColor(this.moods[0]);
+      this.ctx.fillRect(0, 0, topW, topH);
+      this.ctx.fillStyle = getMoodColor(this.moods[1]);
+      this.ctx.fillRect(topW, 0, topW, topH);
+      this.ctx.fillStyle = getMoodColor(this.moods[2]);
+      this.ctx.fillRect(0, topH, botW, botH);
+      this.ctx.fillStyle = getMoodColor(this.moods[3]);
+      this.ctx.fillRect(botW, topH, botW, botH);
+      this.ctx.fillStyle = getMoodColor(this.moods[4]);
+      this.ctx.fillRect(botW * 2, topH, botW, botH);
+      return;
+    }
+    // 6 种：2 行 × 3 列六宫格，每块 1/6，先上排左→右再下排左→右
+    const colW = w / 3;
+    const rowH = h / 2;
+    for (let i = 0; i < 6; i++) {
+      this.ctx.fillStyle = getMoodColor(this.moods[i]);
+      this.ctx.fillRect((i % 3) * colW, Math.floor(i / 3) * rowH, colW, rowH);
+    }
   }
 
   build() {
@@ -373,7 +401,7 @@ struct CalendarPage {
             })
             .onClick(() => {
               if (cell.day > 0) {
-                this.goDetail(cell.dateStr);
+                router.pushUrl({ url: 'pages/StatDetailPage', params: new DetailParams(cell.dateStr) });
               }
             })
           }

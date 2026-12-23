@@ -60,7 +60,7 @@ export class StatsUtil {
 
   // 各情绪手账条数
   static countByMood(list: MoodRecord[]): number[] {
-    const counts: number[] = [0, 0, 0, 0];
+    const counts: number[] = [0, 0, 0, 0, 0, 0];
     list.forEach((item: MoodRecord) => {
       const idx = MOOD_KEYS.indexOf(item.moodType);
       if (idx >= 0) {
@@ -70,7 +70,7 @@ export class StatsUtil {
     return counts;
   }
 
-  // 出现过的情绪种类数（0~4）
+  // 出现过的情绪种类数（0~6）
   static moodKinds(counts: number[]): number {
     let kinds = 0;
     counts.forEach((c: number) => {
