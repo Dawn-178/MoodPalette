@@ -16,20 +16,29 @@ struct DataPage {
   @State replaceMode: boolean = false;
   @State lastMessage: string = '';
 
+  // 首次进入先加载一次，避免 onPageShow 时机差异导致空白
+  aboutToAppear(): void {
+    this.loadStats();
+  }
+
   onPageShow(): void {
     this.loadStats();
   }
 
   private async loadStats(): Promise<void> {
-    await MoodService.initDatabase(getContext(this) as common.UIAbilityContext);
-    const list = await MoodService.getAllMoodRecords();
-    this.totalRecords = list.length;
-    this.totalDays = StatsUtil.distinctDates(list).length;
-    let imgs = 0;
-    list.forEach((item: MoodRecord) => {
-      imgs += splitImages(item.imageUri).length;
-    });
-    this.totalImages = imgs;
+    try {
+      await MoodService.initDatabase(getContext(this) as common.UIAbilityContext);
+      const list = await MoodService.getAllMoodRecords();
+      this.totalRecords = list.length;
+      this.totalDays = StatsUtil.distinctDates(list).length;
+      let imgs = 0;
+      list.forEach((item: MoodRecord) => {
+        imgs += splitImages(item.imageUri).length;
+      });
+      this.totalImages = imgs;
+    } catch (err) {
+      console.error('loadStats failed: ' + JSON.stringify(err));
+    }
   }
 
   private async exportJson(): Promise<void> {
@@ -158,17 +167,6 @@ struct DataPage {
     }
   }
 
-  @Builder
-  statItem(label: string, value: string) {
-    Column() {
-      Text(value)
-        .fontSize(18).fontWeight(FontWeight.Bold).fontColor('#333333')
-      Text(label)
-        .fontSize(12).fontColor('#888888').margin({ top: 4 })
-    }
-    .layoutWeight(1)
-  }
-
   build() {
     Scroll() {
       Column({ space: 12 }) {
@@ -180,15 +178,35 @@ struct DataPage {
         }
         .width('92%').margin({ top: 12 })
 
-        // 当前数据概览
+        // 当前数据概览：直接绑定 @State，保证异步加载后刷新
         Column() {
           Text('📦 当前数据')
             .fontSize(14).fontWeight(FontWeight.Medium).fontColor('#1E88E5')
             .width('100%')
           Row() {
-            this.statItem('手账记录', `${this.totalRecords} 条`)
-            this.statItem('覆盖天数', `${this.totalDays} 天`)
-            this.statItem('图片引用', `${this.totalImages} 张`)
+            Column() {
+              Text(`${this.totalRecords} 条`)
+                .fontSize(18).fontWeight(FontWeight.Bold).fontColor('#333333')
+              Text('手账记录')
+                .fontSize(12).fontColor('#888888').margin({ top: 4 })
+            }
+            .layoutWeight(1)
+
+            Column() {
+              Text(`${this.totalDays} 天`)
+                .fontSize(18).fontWeight(FontWeight.Bold).fontColor('#333333')
+              Text('覆盖天数')
+                .fontSize(12).fontColor('#888888').margin({ top: 4 })
+            }
+            .layoutWeight(1)
+
+            Column() {
+              Text(`${this.totalImages} 张`)
+                .fontSize(18).fontWeight(FontWeight.Bold).fontColor('#333333')
+              Text('图片引用')
+                .fontSize(12).fontColor('#888888').margin({ top: 4 })
+            }
+            .layoutWeight(1)
           }
           .width('100%').margin({ top: 10 })
         }
