@@ -132,4 +132,13 @@ export class MoodRepository {
     predicates.equalTo('id', id);
     await store.delete(predicates);
   }
+
+  // 清空全部记录，用于「覆盖恢复」
+  static async clearAllRecords(): Promise<void> {
+    const store = MoodRepository.store;
+    if (store === null) {
+      return;
+    }
+    await store.executeSql('DELETE FROM MoodRecord');
+  }
 }

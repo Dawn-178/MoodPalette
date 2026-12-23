@@ -336,6 +336,10 @@ struct CalendarPage {
     });
   }
 
+  private goDataPage(): void {
+    router.pushUrl({ url: 'pages/DataPage' });
+  }
+
   build() {
     Column() {
       Row() {
@@ -359,6 +363,11 @@ struct CalendarPage {
           .backgroundColor('#EEF3F8')
           .fontColor('#1E88E5')
           .onClick(() => { this.goToday(); })
+        Button('导出备份')
+          .fontSize(13).height(30)
+          .backgroundColor('#EEF3F8')
+          .fontColor('#1E88E5')
+          .onClick(() => { this.goDataPage(); })
       }
       .width('92%').justifyContent(FlexAlign.SpaceBetween).margin({ bottom: 6 })
 

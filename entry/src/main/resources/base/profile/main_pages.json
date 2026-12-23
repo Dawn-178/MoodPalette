@@ -3,6 +3,7 @@
     "pages/CalendarPage",
     "pages/EditMoodPage",
     "pages/StatDetailPage",
-    "pages/StatMonthPage"
+    "pages/StatMonthPage",
+    "pages/DataPage"
   ]
 }
