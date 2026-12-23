@@ -315,10 +315,6 @@ struct CalendarPage {
     return result;
   }
 
-  private hasRecord(dateStr: string): boolean {
-    return this.moodList.some((item: MoodRecord) => item.dateStr === dateStr);
-  }
-
   private goDetail(dateStr: string): void {
     router.pushUrl({ url: 'pages/StatDetailPage', params: new DetailParams(dateStr) });
   }
@@ -432,16 +428,13 @@ struct CalendarPage {
               if (cell.day > 0) {
                 MoodCellBackground({ moods: this.getDayMoods(cell.dateStr) })
               }
-              // 前景层：日期数字 + 有记录的小圆点
+              // 前景层：只保留日期数字（去掉记录小白点）
               if (cell.day > 0) {
                 Column() {
                   Text(cell.day.toString())
                     .fontSize(15)
                     .fontWeight((cell.isToday || cell.isSelected) ? FontWeight.Bold : FontWeight.Normal)
                     .fontColor(cell.isToday ? '#1E88E5' : (cell.isSelected ? '#EF6C00' : '#333333'))
-                  if (this.hasRecord(cell.dateStr)) {
-                    Circle({ width: 6, height: 6 }).fill('#FFFFFF').margin({ top: 3 })
-                  }
                 }
                 .justifyContent(FlexAlign.Center)
               }
