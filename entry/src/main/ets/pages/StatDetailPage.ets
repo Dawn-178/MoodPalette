@@ -74,7 +74,14 @@ struct StatDetailPage {
       return;
     }
     await MoodService.initDatabase(getContext(this) as common.UIAbilityContext);
-    this.dayRecords = await MoodService.getDailyMood(this.selectDate);
+    // 重新构造数组，配合 ForEach key 变化触发整块重绘
+    const list = await MoodService.getDailyMood(this.selectDate);
+    const copied: MoodRecord[] = [];
+    list.forEach((item: MoodRecord) => {
+      copied.push(new MoodRecord(item.id, item.dateStr, item.moodType,
+        item.content, item.imageUri, item.createTime));
+    });
+    this.dayRecords = copied;
   }
 
   private async deleteItem(id: number): Promise<void> {
@@ -132,14 +139,15 @@ struct StatDetailPage {
                 }
                 if (item.imageUri.length > 0) {
                   Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Center }) {
-                    ForEach(splitImages(item.imageUri), (uri: string) => {
+                    ForEach(splitImages(item.imageUri), (uri: string, index: number) => {
                       Image(uri)
                         .width(100).height(100)
                         .objectFit(ImageFit.Cover)
                         .borderRadius(8)
                         .margin({ right: 6, top: 6 })
                         .onClick(() => { this.previewUri = uri; })
-                    }, (uri: string) => item.id + '_' + uri)
+                    }, (uri: string, index: number) =>
+                    item.id + '_' + index + '_' + uri + '_' + item.imageUri.length)
                   }
                   .width('100%').margin({ top: 2 })
 
@@ -160,7 +168,8 @@ struct StatDetailPage {
               }
               .width('92%').padding(12).borderRadius(10).margin({ bottom: 10 })
               .backgroundColor(getMoodColor(item.moodType))
-            }, (item: MoodRecord) => item.id.toString())
+            }, (item: MoodRecord) =>
+            item.id + '|' + item.moodType + '|' + item.content + '|' + item.imageUri)
           }
         }
         .width('100%').padding({ bottom: 20 })

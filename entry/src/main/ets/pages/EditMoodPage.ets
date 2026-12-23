@@ -36,6 +36,7 @@ struct EditMoodPage {
   @State originalMood: string = 'happy';  // 编辑时锁定使用的原心情
   @State content: string = '';
   @State imageList: string[] = [];        // 已选图片，最多 MAX_IMAGES 张
+  @State imageTick: number = 0;           // 图片列表每次变化自增，用于强制刷新缩略图
 
   aboutToAppear(): void {
     const raw = router.getParams() as EditParams;
@@ -54,6 +55,7 @@ struct EditMoodPage {
         }
         if (raw.imageUri !== undefined) {
           this.imageList = splitImages(raw.imageUri);
+          this.imageTick += 1;
         }
       }
     }
@@ -63,6 +65,12 @@ struct EditMoodPage {
       const d = today.getDate();
       this.dateStr = `${today.getFullYear()}-${m < 10 ? '0' + m : m}-${d < 10 ? '0' + d : d}`;
     }
+  }
+
+  // 统一更新图片列表并触发界面刷新
+  private applyImageList(next: string[]): void {
+    this.imageList = next;
+    this.imageTick += 1;
   }
 
   private async selectPhoto(): Promise<void> {
@@ -84,30 +92,26 @@ struct EditMoodPage {
       options.maxSelectNumber = remain;
       const result = await picker.select(options);
       if (result.photoUris !== undefined && result.photoUris.length > 0) {
-        const next: string[] = [];
-        this.imageList.forEach((u: string) => {
-          next.push(u);
-        });
+        const next: string[] = this.imageList.slice();
         result.photoUris.forEach((u: string) => {
           if (next.indexOf(u) < 0 && next.length < MAX_IMAGES) {
             next.push(u);
           }
         });
-        this.imageList = next;
+        this.applyImageList(next);
       }
     } catch (err) {
       console.error('select photo failed: ' + JSON.stringify(err));
     }
   }
 
-  private removeImage(uri: string): void {
-    const next: string[] = [];
-    this.imageList.forEach((u: string) => {
-      if (u !== uri) {
-        next.push(u);
-      }
-    });
-    this.imageList = next;
+  private removeImage(index: number): void {
+    if (index < 0 || index >= this.imageList.length) {
+      return;
+    }
+    const next: string[] = this.imageList.slice();
+    next.splice(index, 1);
+    this.applyImageList(next);
   }
 
   private async saveRecord(): Promise<void> {
@@ -204,7 +208,7 @@ struct EditMoodPage {
 
         if (this.imageList.length > 0) {
           Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Center }) {
-            ForEach(this.imageList, (uri: string) => {
+            ForEach(this.imageList, (uri: string, index: number) => {
               Stack({ alignContent: Alignment.TopEnd }) {
                 Image(uri)
                   .width(96).height(96)
@@ -216,10 +220,10 @@ struct EditMoodPage {
                   .padding(0).borderRadius(11)
                   .backgroundColor('#CC555555')
                   .margin({ right: 2, top: 2 })
-                  .onClick(() => { this.removeImage(uri); })
+                  .onClick(() => { this.removeImage(index); })
               }
               .width(96).height(96).margin({ right: 8, bottom: 8 })
-            }, (uri: string) => uri)
+            }, (uri: string, index: number) => this.imageTick + '_' + index + '_' + uri)
           }
           .width('92%').margin({ top: 12 })
 
