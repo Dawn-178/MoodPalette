@@ -42,9 +42,20 @@ struct StatDetailPage {
     }
   }
 
-  // 每次回到本页（包括从编辑页返回）都重新加载，保证看到最新内容
+  // 每次回到本页都重新加载，编辑/补记后能看到最新内容
   onPageShow(): void {
     this.loadData();
+  }
+
+  private todayStr(): string {
+    const today = new Date();
+    const m = today.getMonth() + 1;
+    const d = today.getDate();
+    return `${today.getFullYear()}-${m < 10 ? '0' + m : m}-${d < 10 ? '0' + d : d}`;
+  }
+
+  private isToday(): boolean {
+    return this.selectDate === this.todayStr();
   }
 
   private async loadData(): Promise<void> {
@@ -68,6 +79,14 @@ struct StatDetailPage {
     });
   }
 
+  // 补记：仅今天可操作，进入新增模式的编辑页
+  private goAddToday(): void {
+    router.pushUrl({
+      url: 'pages/EditMoodPage',
+      params: new EditParams(this.selectDate)
+    });
+  }
+
   build() {
     Scroll() {
       Column() {
@@ -78,6 +97,13 @@ struct StatDetailPage {
             .layoutWeight(1).margin({ left: 8 })
         }
         .width('92%').margin(10)
+
+        // 只有今天才显示补记按钮
+        if (this.isToday()) {
+          Button('＋ 补记今日手账')
+            .width('92%').margin({ bottom: 8 })
+            .onClick(() => { this.goAddToday(); })
+        }
 
         Text('当日记录')
           .fontSize(16).fontWeight(FontWeight.Medium)
