@@ -2,9 +2,13 @@ import { promptAction, router } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
 import { photoAccessHelper } from '@kit.MediaLibraryKit';
 import { MoodService } from '../service/MoodService';
-import { MoodRecord, MOOD_KEYS, getMoodLabel, getMoodColor } from '../model/MoodEntity';
+import {
+  MoodRecord, MOOD_KEYS, getMoodLabel, getMoodColor, splitImages, joinImages
+} from '../model/MoodEntity';
 import { PermissionUtil } from '../utils/PermissionUtil';
 import { StreakUtil } from '../utils/StreakUtil';
+
+const MAX_IMAGES: number = 3;
 
 class EditParams {
   dateStr: string;
@@ -31,7 +35,7 @@ struct EditMoodPage {
   @State selectMood: string = 'happy';
   @State originalMood: string = 'happy';  // 编辑时锁定使用的原心情
   @State content: string = '';
-  @State imageUri: string = '';
+  @State imageList: string[] = [];        // 已选图片，最多 MAX_IMAGES 张
 
   aboutToAppear(): void {
     const raw = router.getParams() as EditParams;
@@ -49,7 +53,7 @@ struct EditMoodPage {
           this.content = raw.content;
         }
         if (raw.imageUri !== undefined) {
-          this.imageUri = raw.imageUri;
+          this.imageList = splitImages(raw.imageUri);
         }
       }
     }
@@ -62,6 +66,11 @@ struct EditMoodPage {
   }
 
   private async selectPhoto(): Promise<void> {
+    const remain = MAX_IMAGES - this.imageList.length;
+    if (remain <= 0) {
+      promptAction.showToast({ message: `最多只能添加 ${MAX_IMAGES} 张图片` });
+      return;
+    }
     const context = getContext(this) as common.UIAbilityContext;
     const granted = await PermissionUtil.requestPhotoPermission(context);
     if (!granted) {
@@ -72,18 +81,37 @@ struct EditMoodPage {
       const picker = new photoAccessHelper.PhotoViewPicker();
       const options = new photoAccessHelper.PhotoSelectOptions();
       options.MIMEType = photoAccessHelper.PhotoViewMIMETypes.IMAGE_TYPE;
-      options.maxSelectNumber = 1;
+      options.maxSelectNumber = remain;
       const result = await picker.select(options);
-      if (result.photoUris.length > 0) {
-        this.imageUri = result.photoUris[0];
+      if (result.photoUris !== undefined && result.photoUris.length > 0) {
+        const next: string[] = [];
+        this.imageList.forEach((u: string) => {
+          next.push(u);
+        });
+        result.photoUris.forEach((u: string) => {
+          if (next.indexOf(u) < 0 && next.length < MAX_IMAGES) {
+            next.push(u);
+          }
+        });
+        this.imageList = next;
       }
     } catch (err) {
       console.error('select photo failed: ' + JSON.stringify(err));
     }
   }
 
+  private removeImage(uri: string): void {
+    const next: string[] = [];
+    this.imageList.forEach((u: string) => {
+      if (u !== uri) {
+        next.push(u);
+      }
+    });
+    this.imageList = next;
+  }
+
   private async saveRecord(): Promise<void> {
-    if (this.content.trim().length === 0 && this.imageUri.length === 0) {
+    if (this.content.trim().length === 0 && this.imageList.length === 0) {
       promptAction.showToast({ message: '写点内容或选张图片再保存吧' });
       return;
     }
@@ -92,7 +120,7 @@ struct EditMoodPage {
     // 编辑已有记录：只更新文字与图片，心情固定为原心情
     if (this.recordId > 0) {
       const record = new MoodRecord(this.recordId, this.dateStr, this.originalMood,
-        this.content, this.imageUri, 0);
+        this.content, joinImages(this.imageList), 0);
       await MoodService.updateMoodRecord(record);
       promptAction.showToast({ message: '修改成功' });
       router.back();
@@ -102,7 +130,7 @@ struct EditMoodPage {
     // 新增：先看这一天是否已有记录，用于判断是不是“当天首次打卡”
     const existing = await MoodService.getDailyMood(this.dateStr);
     const record = new MoodRecord(0, this.dateStr, this.selectMood,
-      this.content, this.imageUri, new Date().getTime());
+      this.content, joinImages(this.imageList), new Date().getTime());
     await MoodService.saveMoodRecord(record);
 
     if (existing.length === 0) {
@@ -170,11 +198,34 @@ struct EditMoodPage {
           .onChange((val: string) => { this.content = val; })
           .width('92%').height(120).margin(12)
 
-        Button('从相册选择图片')
+        Button(`从相册选择图片（${this.imageList.length}/${MAX_IMAGES}）`)
           .width('92%')
           .onClick(() => { this.selectPhoto(); })
-        if (this.imageUri.length > 0) {
-          Image(this.imageUri).width(120).height(120).objectFit(ImageFit.Cover).margin(10)
+
+        if (this.imageList.length > 0) {
+          Flex({ wrap: FlexWrap.Wrap }) {
+            ForEach(this.imageList, (uri: string) => {
+              Stack({ alignContent: Alignment.TopEnd }) {
+                Image(uri)
+                  .width(96).height(96)
+                  .objectFit(ImageFit.Cover)
+                  .borderRadius(8)
+                Button('×')
+                  .fontSize(12).fontColor('#FFFFFF')
+                  .width(22).height(22)
+                  .padding(0).borderRadius(11)
+                  .backgroundColor('#CC555555')
+                  .margin({ right: 2, top: 2 })
+                  .onClick(() => { this.removeImage(uri); })
+              }
+              .width(96).height(96).margin({ right: 8, bottom: 8 })
+            }, (uri: string) => uri)
+          }
+          .width('92%').margin({ top: 12 })
+
+          Text('点右上角 × 可删除该图片')
+            .fontSize(12).fontColor('#999999')
+            .width('92%').margin({ top: 2 })
         }
 
         Button(this.recordId > 0 ? '保存修改' : '保存手账')

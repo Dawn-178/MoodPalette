@@ -57,3 +57,30 @@ export function getMoodLabel(moodType: string): string {
       return moodType;
   }
 }
+
+
+// 把数据库中的 imageUri 拆成图片列表
+export function splitImages(imageUri: string): string[] {
+  const result: string[] = [];
+  if (imageUri === undefined || imageUri === null || imageUri.length === 0) {
+    return result;
+  }
+  const arr = imageUri.split('|');
+  arr.forEach((s: string) => {
+    if (s.length > 0 && result.indexOf(s) < 0) {
+      result.push(s);
+    }
+  });
+  return result;
+}
+
+// 把图片列表拼成一个 imageUri 字符串
+export function joinImages(list: string[]): string {
+  let out = '';
+  list.forEach((s: string) => {
+    if (s !== undefined && s !== null && s.length > 0) {
+      out = out.length === 0 ? s : out + '|' + s;
+    }
+  });
+  return out;
+}
