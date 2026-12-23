@@ -3,6 +3,7 @@ import { common } from '@kit.AbilityKit';
 import { MoodService } from '../service/MoodService';
 import { MoodRecord, MOOD_KEYS, getMoodColor } from '../model/MoodEntity';
 import { StreakUtil } from '../utils/StreakUtil';
+import { QuoteUtil } from '../utils/QuoteUtil';
 
 const WEEK_TITLES: string[] = ['日', '一', '二', '三', '四', '五', '六'];
 
@@ -178,8 +179,11 @@ struct CalendarPage {
   @State badgeEmoji: string = '💤';
   @State badgeName: string = '等待第一次打卡';
   @State nextTip: string = '';
+  @State quoteText: string = QuoteUtil.getDailyQuote(StreakUtil.formatDate(new Date()));
 
   onPageShow(): void {
+    // 每次进入页面先取当天那一句，再刷新日历数据
+    this.quoteText = QuoteUtil.getDailyQuote(this.todayStr());
     this.refreshMonth();
   }
 
@@ -189,6 +193,25 @@ struct CalendarPage {
 
   private formatDate(year: number, month: number, day: number): string {
     return `${year}-${this.pad(month)}-${this.pad(day)}`;
+  }
+
+  private todayStr(): string {
+    const today = new Date();
+    return this.formatDate(today.getFullYear(), today.getMonth() + 1, today.getDate());
+  }
+
+  private changeQuote(): void {
+    if (QuoteUtil.count() <= 1) {
+      this.quoteText = QuoteUtil.getRandomQuote();
+      return;
+    }
+    let next = QuoteUtil.getRandomQuote();
+    let guard = 0;
+    while (next === this.quoteText && guard < 5) {
+      next = QuoteUtil.getRandomQuote();
+      guard += 1;
+    }
+    this.quoteText = next;
   }
 
   private buildCells(): void {
@@ -361,6 +384,28 @@ struct CalendarPage {
       .border({ width: 1, color: '#F5E1B8' })
       .margin({ bottom: 8 })
 
+      // 每日一句卡片
+      Column() {
+        Row() {
+          Text('🍀 每日一句')
+            .fontSize(13).fontWeight(FontWeight.Medium).fontColor('#2E7D32')
+          Blank()
+          Button('换一句')
+            .fontSize(12).height(26)
+            .backgroundColor('#E8F5E9').fontColor('#2E7D32')
+            .onClick(() => { this.changeQuote(); })
+        }
+        .width('100%')
+
+        Text(this.quoteText)
+          .fontSize(14).fontColor('#33512F').lineHeight(21)
+          .width('100%').margin({ top: 6 })
+      }
+      .width('92%').padding(10).borderRadius(12)
+      .backgroundColor('#F4FAF2')
+      .border({ width: 1, color: '#D9EBD3' })
+      .margin({ bottom: 8 })
+
       Row() {
         ForEach(WEEK_TITLES, (title: string) => {
           Text(title)
@@ -401,7 +446,7 @@ struct CalendarPage {
             })
             .onClick(() => {
               if (cell.day > 0) {
-                router.pushUrl({ url: 'pages/StatDetailPage', params: new DetailParams(cell.dateStr) });
+                this.goDetail(cell.dateStr);
               }
             })
           }
