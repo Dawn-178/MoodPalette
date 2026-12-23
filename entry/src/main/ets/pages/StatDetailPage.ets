@@ -131,7 +131,7 @@ struct StatDetailPage {
                   Text(item.content).fontSize(14).margin(6)
                 }
                 if (item.imageUri.length > 0) {
-                  Flex({ wrap: FlexWrap.Wrap }) {
+                  Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Center }) {
                     ForEach(splitImages(item.imageUri), (uri: string) => {
                       Image(uri)
                         .width(100).height(100)
@@ -144,7 +144,7 @@ struct StatDetailPage {
                   .width('100%').margin({ top: 2 })
 
                   Text('点击图片可放大预览')
-                    .fontSize(11).fontColor('#777777')
+                    .fontSize(11).fontColor('#777777').textAlign(TextAlign.Center)
                     .width('100%').margin({ top: 4 })
                 }
                 Row() {

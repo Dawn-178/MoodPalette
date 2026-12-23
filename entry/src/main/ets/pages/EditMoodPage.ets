@@ -203,7 +203,7 @@ struct EditMoodPage {
           .onClick(() => { this.selectPhoto(); })
 
         if (this.imageList.length > 0) {
-          Flex({ wrap: FlexWrap.Wrap }) {
+          Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Center }) {
             ForEach(this.imageList, (uri: string) => {
               Stack({ alignContent: Alignment.TopEnd }) {
                 Image(uri)
@@ -224,7 +224,7 @@ struct EditMoodPage {
           .width('92%').margin({ top: 12 })
 
           Text('点右上角 × 可删除该图片')
-            .fontSize(12).fontColor('#999999')
+            .fontSize(12).fontColor('#999999').textAlign(TextAlign.Center)
             .width('92%').margin({ top: 2 })
         }
 
