@@ -74,11 +74,6 @@ struct EditMoodPage {
   }
 
   private async selectPhoto(): Promise<void> {
-    const remain = MAX_IMAGES - this.imageList.length;
-    if (remain <= 0) {
-      promptAction.showToast({ message: `最多只能添加 ${MAX_IMAGES} 张图片` });
-      return;
-    }
     const context = getContext(this) as common.UIAbilityContext;
     const granted = await PermissionUtil.requestPhotoPermission(context);
     if (!granted) {
@@ -89,10 +84,16 @@ struct EditMoodPage {
       const picker = new photoAccessHelper.PhotoViewPicker();
       const options = new photoAccessHelper.PhotoSelectOptions();
       options.MIMEType = photoAccessHelper.PhotoViewMIMETypes.IMAGE_TYPE;
-      options.maxSelectNumber = remain;
+      // 最多可选总数固定为 MAX_IMAGES（已选图片占用名额）
+      options.maxSelectNumber = MAX_IMAGES;
+      // 将已存在的图片作为预选传入：相册中这些照片右上角圆框默认已勾选
+      if (this.imageList.length > 0) {
+        options.preselectedUris = this.imageList.slice();
+      }
       const result = await picker.select(options);
       if (result.photoUris !== undefined && result.photoUris.length > 0) {
-        const next: string[] = this.imageList.slice();
+        // photoUris 为包含预选图片在内的最终选中列表：取消勾选的旧图会被移除
+        const next: string[] = [];
         result.photoUris.forEach((u: string) => {
           if (next.indexOf(u) < 0 && next.length < MAX_IMAGES) {
             next.push(u);
