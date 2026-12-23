@@ -5,10 +5,21 @@ import { MoodService } from '../service/MoodService';
 import { MoodRecord, MOOD_KEYS, getMoodLabel } from '../model/MoodEntity';
 import { PermissionUtil } from '../utils/PermissionUtil';
 
+// 新增时只传 dateStr；编辑时额外传 id、moodType、content、imageUri
 class EditParams {
   dateStr: string;
-  constructor(dateStr: string) {
+  id: number;
+  moodType: string;
+  content: string;
+  imageUri: string;
+
+  constructor(dateStr: string, id: number = 0, moodType: string = '',
+    content: string = '', imageUri: string = '') {
     this.dateStr = dateStr;
+    this.id = id;
+    this.moodType = moodType;
+    this.content = content;
+    this.imageUri = imageUri;
   }
 }
 
@@ -16,6 +27,7 @@ class EditParams {
 @Component
 struct EditMoodPage {
   @State dateStr: string = '';
+  @State recordId: number = 0;       // 0 表示新增，>0 表示编辑
   @State selectMood: string = 'happy';
   @State content: string = '';
   @State imageUri: string = '';
@@ -25,6 +37,18 @@ struct EditMoodPage {
     if (raw !== undefined && raw !== null) {
       if (raw.dateStr !== undefined && raw.dateStr.length > 0) {
         this.dateStr = raw.dateStr;
+      }
+      if (raw.id !== undefined && raw.id > 0) {
+        this.recordId = raw.id;
+        if (raw.moodType !== undefined && raw.moodType.length > 0) {
+          this.selectMood = raw.moodType;
+        }
+        if (raw.content !== undefined) {
+          this.content = raw.content;
+        }
+        if (raw.imageUri !== undefined) {
+          this.imageUri = raw.imageUri;
+        }
       }
     }
     if (this.dateStr.length === 0) {
@@ -62,10 +86,19 @@ struct EditMoodPage {
       return;
     }
     await MoodService.initDatabase(getContext(this) as common.UIAbilityContext);
-    const record = new MoodRecord(0, this.dateStr, this.selectMood,
-      this.content, this.imageUri, new Date().getTime());
-    await MoodService.saveMoodRecord(record);
-    promptAction.showToast({ message: '保存成功' });
+    if (this.recordId > 0) {
+      // 编辑模式：更新已有记录
+      const record = new MoodRecord(this.recordId, this.dateStr, this.selectMood,
+        this.content, this.imageUri, 0);
+      await MoodService.updateMoodRecord(record);
+      promptAction.showToast({ message: '修改成功' });
+    } else {
+      // 新增模式：插入新记录
+      const record = new MoodRecord(0, this.dateStr, this.selectMood,
+        this.content, this.imageUri, new Date().getTime());
+      await MoodService.saveMoodRecord(record);
+      promptAction.showToast({ message: '保存成功' });
+    }
     router.back();
   }
 
@@ -73,7 +106,7 @@ struct EditMoodPage {
     Column() {
       Row() {
         Button('返回').onClick(() => { router.back(); })
-        Text('记录今日心情')
+        Text(this.recordId > 0 ? '编辑手账' : '记录今日心情')
           .fontSize(22).fontWeight(FontWeight.Medium)
           .layoutWeight(1).textAlign(TextAlign.Center)
       }
@@ -103,7 +136,7 @@ struct EditMoodPage {
         Image(this.imageUri).width(120).height(120).objectFit(ImageFit.Cover).margin(10)
       }
 
-      Button('保存手账')
+      Button(this.recordId > 0 ? '保存修改' : '保存手账')
         .width('80%').margin(20)
         .onClick(() => { this.saveRecord(); })
     }

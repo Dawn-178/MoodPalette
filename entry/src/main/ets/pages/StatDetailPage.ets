@@ -10,6 +10,23 @@ class DetailParams {
   }
 }
 
+class EditParams {
+  dateStr: string;
+  id: number;
+  moodType: string;
+  content: string;
+  imageUri: string;
+
+  constructor(dateStr: string, id: number = 0, moodType: string = '',
+    content: string = '', imageUri: string = '') {
+    this.dateStr = dateStr;
+    this.id = id;
+    this.moodType = moodType;
+    this.content = content;
+    this.imageUri = imageUri;
+  }
+}
+
 @Entry
 @Component
 struct StatDetailPage {
@@ -23,10 +40,13 @@ struct StatDetailPage {
         this.selectDate = raw.selectDate;
       }
     }
+  }
+
+  // 每次回到本页（包括从编辑页返回）都重新加载，保证看到最新内容
+  onPageShow(): void {
     this.loadData();
   }
 
-  // 只加载当日记录
   private async loadData(): Promise<void> {
     if (this.selectDate.length === 0) {
       return;
@@ -39,6 +59,13 @@ struct StatDetailPage {
     await MoodService.removeRecord(id);
     promptAction.showToast({ message: '删除成功' });
     await this.loadData();
+  }
+
+  private goEdit(item: MoodRecord): void {
+    router.pushUrl({
+      url: 'pages/EditMoodPage',
+      params: new EditParams(item.dateStr, item.id, item.moodType, item.content, item.imageUri)
+    });
   }
 
   build() {
@@ -69,9 +96,15 @@ struct StatDetailPage {
                 Image(item.imageUri).width(140).height(140)
                   .objectFit(ImageFit.Cover).borderRadius(8).margin(6)
               }
-              Button('删除本条记录').fontSize(12)
-                .backgroundColor('#E57373')
-                .onClick(() => { this.deleteItem(item.id); })
+              Row() {
+                Button('编辑').fontSize(12)
+                  .backgroundColor('#FFFFFF').fontColor('#1E88E5')
+                  .margin({ right: 8 })
+                  .onClick(() => { this.goEdit(item); })
+                Button('删除').fontSize(12)
+                  .backgroundColor('#E57373')
+                  .onClick(() => { this.deleteItem(item.id); })
+              }
             }
             .width('92%').padding(12).borderRadius(10).margin({ bottom: 10 })
             .backgroundColor(getMoodColor(item.moodType))

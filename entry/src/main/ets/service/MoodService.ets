@@ -11,6 +11,10 @@ export class MoodService {
     await MoodRepository.addRecord(record);
   }
 
+  static async updateMoodRecord(record: MoodRecord): Promise<void> {
+    await MoodRepository.updateRecord(record);
+  }
+
   static async getDailyMood(dateStr: string): Promise<MoodRecord[]> {
     return await MoodRepository.queryByDate(dateStr);
   }
@@ -33,7 +37,6 @@ export class MoodService {
       if (idx < 0) {
         return;
       }
-      // 该日期在该情绪下还没统计过，才算新的一天
       if (daySets[idx].indexOf(item.dateStr) < 0) {
         daySets[idx].push(item.dateStr);
         counts[idx] += 1;

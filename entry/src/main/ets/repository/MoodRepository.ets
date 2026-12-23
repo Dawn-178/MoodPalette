@@ -48,6 +48,22 @@ export class MoodRepository {
     await store.executeSql(sql, args);
   }
 
+  // 修改已有手账：只更新情绪、正文、图片，日期和创建时间保持不变
+  static async updateRecord(record: MoodRecord): Promise<void> {
+    const store = MoodRepository.store;
+    if (store === null) {
+      return;
+    }
+    const sql = 'UPDATE MoodRecord SET moodType = ?, content = ?, imageUri = ? WHERE id = ?';
+    const args: Array<relationalStore.ValueType> = [
+      record.moodType,
+      record.content,
+      record.imageUri,
+      record.id
+    ];
+    await store.executeSql(sql, args);
+  }
+
   private static readAll(resultSet: relationalStore.ResultSet): MoodRecord[] {
     const idIdx = resultSet.getColumnIndex('id');
     const dateIdx = resultSet.getColumnIndex('dateStr');
