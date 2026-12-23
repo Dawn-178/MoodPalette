@@ -2,6 +2,12 @@ import { router } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
 import { MoodService } from '../service/MoodService';
 import { MoodRecord, MOOD_KEYS, getMoodColor, getMoodLabel } from '../model/MoodEntity';
+import { StatsUtil, WeekBucket, TextStats, AllTimeStats } from '../utils/StatsUtil';
+import { StreakUtil } from '../utils/StreakUtil';
+
+const WEEKDAY_LABELS: string[] = ['一', '二', '三', '四', '五', '六', '日'];
+const WEEKDAY_ORDER: number[] = [1, 2, 3, 4, 5, 6, 0]; // 展示顺序：周一~周日，对应 getDay()
+const WEEKDAY_FULL: string[] = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 
 class MonthStatParams {
   year: number;
@@ -17,10 +23,23 @@ class MonthStatParams {
 struct StatMonthPage {
   @State year: number = new Date().getFullYear();
   @State month: number = new Date().getMonth() + 1;
-  @State monthCounts: number[] = [0, 0, 0, 0];  // 各情绪天数（按日去重）
-  @State recordCounts: number[] = [0, 0, 0, 0]; // 各情绪手账条数
+  @State monthCounts: number[] = [0, 0, 0, 0];   // 各情绪天数（按日去重）
+  @State recordCounts: number[] = [0, 0, 0, 0];  // 各情绪手账条数
   @State totalDays: number = 0;
   @State totalRecords: number = 0;
+  @State checkRate: number = 0;                  // 本月打卡率
+  @State avgPerDay: string = '0.0';              // 日均条数（按记录日）
+  @State moodKinds: number = 0;                  // 出现过的情绪种类数
+  @State weekBuckets: WeekBucket[] = [];
+  @State maxWeekCount: number = 0;
+  @State weekdayCounts: number[] = [0, 0, 0, 0, 0, 0, 0];
+  @State maxWeekdayCount: number = 0;
+  @State busiestWeekday: string = '-';
+  @State textStats: TextStats = new TextStats();
+  @State longestTip: string = '';
+  @State allTime: AllTimeStats = new AllTimeStats();
+  @State currentStreak: number = 0;
+  @State longestStreak: number = 0;
   @State dominantMood: string = '';
   @State dominantPercent: number = 0;
   @State tipText: string = '';
@@ -48,31 +67,59 @@ struct StatMonthPage {
     const start = `${this.year}-${this.pad(this.month)}-01`;
     const end = `${this.year}-${this.pad(this.month)}-${this.pad(dayCount)}`;
     const monthList = await MoodService.getMonthMood(start, end);
+    const allList = await MoodService.getAllMoodRecords();
 
+    // 月度基础指标
     this.totalRecords = monthList.length;
     this.monthCounts = MoodService.calcMoodCount(monthList);
+    this.recordCounts = StatsUtil.countByMood(monthList);
+    this.totalDays = StatsUtil.distinctDates(monthList).length;
+    this.checkRate = StatsUtil.calcCheckRate(this.totalDays, this.year, this.month);
+    this.avgPerDay = this.totalDays > 0 ? (this.totalRecords / this.totalDays).toFixed(1) : '0.0';
+    this.moodKinds = StatsUtil.moodKinds(this.recordCounts);
 
-    // 各情绪手账条数
-    const counts: number[] = [0, 0, 0, 0];
-    monthList.forEach((item: MoodRecord) => {
-      const idx = MOOD_KEYS.indexOf(item.moodType);
-      if (idx >= 0) {
-        counts[idx] += 1;
+    // 按周趋势
+    this.weekBuckets = StatsUtil.calcWeekBuckets(monthList, this.year, this.month);
+    let maxWeek = 0;
+    this.weekBuckets.forEach((b: WeekBucket) => {
+      if (b.count > maxWeek) {
+        maxWeek = b.count;
       }
     });
-    this.recordCounts = counts;
+    this.maxWeekCount = maxWeek;
 
-    // 有记录的天数（按日期去重）
+    // 星期分布
+    this.weekdayCounts = StatsUtil.calcWeekdayCounts(monthList);
+    let maxWdIdx = 0;
+    for (let i = 1; i < 7; i++) {
+      if (this.weekdayCounts[i] > this.weekdayCounts[maxWdIdx]) {
+        maxWdIdx = i;
+      }
+    }
+    this.maxWeekdayCount = this.weekdayCounts[maxWdIdx];
+    this.busiestWeekday = this.totalRecords > 0 ? WEEKDAY_FULL[maxWdIdx] : '-';
+
+    // 字数 / 带图
+    this.textStats = StatsUtil.calcTextStats(monthList);
+    if (this.textStats.maxChars > 0 && this.textStats.longestDate !== '') {
+      this.longestTip = ` · 最长一条 ${this.textStats.maxChars} 字（${this.textStats.longestDate}）`;
+    } else if (this.totalRecords > 0) {
+      this.longestTip = ' · 还没有写下文字内容';
+    } else {
+      this.longestTip = '';
+    }
+
+    // 累计总览 + 连续打卡
+    this.allTime = StatsUtil.calcAllTime(allList);
     const dates: string[] = [];
-    monthList.forEach((item: MoodRecord) => {
-      if (dates.indexOf(item.dateStr) < 0) {
-        dates.push(item.dateStr);
-      }
+    allList.forEach((item: MoodRecord) => {
+      dates.push(item.dateStr);
     });
-    this.totalDays = dates.length;
+    const info = StreakUtil.calc(dates);
+    this.currentStreak = info.currentStreak;
+    this.longestStreak = info.longestStreak;
 
-    // 判断主要情绪并给出激励语
-    this.calcDominant(counts, monthList.length);
+    this.calcDominant(this.recordCounts.length > 0 ? this.recordCounts : [0, 0, 0, 0], monthList.length);
   }
 
   private calcDominant(counts: number[], total: number): void {
@@ -82,12 +129,7 @@ struct StatMonthPage {
       this.tipText = '';
       return;
     }
-    let maxIdx = 0;
-    for (let i = 1; i < counts.length; i++) {
-      if (counts[i] > counts[maxIdx]) {
-        maxIdx = i;
-      }
-    }
+    const maxIdx = StatsUtil.indexOfMax(counts);
     const mood = MOOD_KEYS[maxIdx];
     this.dominantMood = mood;
     this.dominantPercent = Math.round(counts[maxIdx] / total * 100);
@@ -116,9 +158,46 @@ struct StatMonthPage {
     return Math.round(this.recordCounts[index] / this.totalRecords * 100);
   }
 
+  private weekPercent(count: number): number {
+    if (this.maxWeekCount <= 0 || count <= 0) {
+      return 0;
+    }
+    return Math.round(count / this.maxWeekCount * 100);
+  }
+
+  private weekdayBarHeight(dayIdx: number): number {
+    const c = this.weekdayCounts[dayIdx];
+    if (this.maxWeekdayCount <= 0 || c <= 0) {
+      return 2;
+    }
+    const h = Math.round(c / this.maxWeekdayCount * 62);
+    return h < 4 ? 4 : h;
+  }
+
+  @Builder
+  statCell(value: string, label: string, color: string) {
+    Column() {
+      Text(value)
+        .fontSize(18).fontWeight(FontWeight.Bold).fontColor(color).maxLines(1)
+      Text(label)
+        .fontSize(11).fontColor('#666666').margin({ top: 4 }).maxLines(1)
+    }
+    .layoutWeight(1)
+  }
+
+  @Builder
+  miniStat(value: string, label: string) {
+    Column() {
+      Text(value).fontSize(16).fontWeight(FontWeight.Bold).fontColor('#333333')
+      Text(label).fontSize(11).fontColor('#888888').margin({ top: 2 })
+    }
+    .layoutWeight(1)
+  }
+
   build() {
     Scroll() {
       Column() {
+        // 顶部栏
         Row() {
           Button('返回日历').onClick(() => { router.back(); })
           Text(`${this.year}年${this.month}月 情绪统计`)
@@ -127,31 +206,23 @@ struct StatMonthPage {
         }
         .width('92%').margin({ top: 10, bottom: 12 })
 
-        // 概览卡片
+        // 概览四格
         Row() {
-          Column() {
-            Text(`${this.totalRecords}`)
-              .fontSize(24).fontWeight(FontWeight.Bold).fontColor('#1E88E5')
-            Text('条手账').fontSize(13).fontColor('#666666').margin({ top: 4 })
-          }
-          .layoutWeight(1)
-
-          Divider().vertical(true).height(36).color('#E0E0E0')
-
-          Column() {
-            Text(`${this.totalDays}`)
-              .fontSize(24).fontWeight(FontWeight.Bold).fontColor('#43A047')
-            Text('天有记录').fontSize(13).fontColor('#666666').margin({ top: 4 })
-          }
-          .layoutWeight(1)
+          this.statCell(`${this.totalRecords}`, '条手账', '#1E88E5')
+          Divider().vertical(true).height(34).color('#E0E0E0')
+          this.statCell(`${this.totalDays}`, '天有记录', '#43A047')
+          Divider().vertical(true).height(34).color('#E0E0E0')
+          this.statCell(`${this.checkRate}%`, '本月打卡率', '#FB8C00')
+          Divider().vertical(true).height(34).color('#E0E0E0')
+          this.statCell(this.avgPerDay, '条/记录日', '#8E24AA')
         }
-        .width('92%').padding(14).borderRadius(12)
+        .width('92%').padding({ top: 14, bottom: 14 }).borderRadius(12)
         .backgroundColor('#F7F9FC').margin({ bottom: 14 })
 
         if (this.totalRecords === 0) {
           Text('本月暂无手账记录').fontColor('#888888').margin(20)
         } else {
-          // 主要情绪 + 激励语卡片
+          // 主要情绪 + 激励语
           Column() {
             Text('本月主要情绪').fontSize(14).fontColor('#666666').width('100%')
             Row() {
@@ -172,7 +243,8 @@ struct StatMonthPage {
           .border({ width: 1, color: '#F0E6C8' })
           .margin({ bottom: 14 })
 
-          Text('各情绪占比（按手账条数，同一天同一种情绪天数去重）')
+          // 各情绪占比
+          Text('各情绪占比（占比按手账条数，天数按日去重）')
             .fontSize(13).fontColor('#666666')
             .width('92%').margin({ bottom: 6 })
 
@@ -205,6 +277,156 @@ struct StatMonthPage {
             .backgroundColor('#FFFFFF').margin({ bottom: 10 })
             .border({ width: 1, color: '#EEEEEE' })
           })
+
+          // 情绪画像
+          Column() {
+            Text('本月情绪画像').fontSize(14).fontColor('#666666').width('100%')
+
+            Row() {
+              Text('出现过的情绪').fontSize(13).fontColor('#444444')
+              Text(`${this.moodKinds} / 4 种`).fontSize(13).fontWeight(FontWeight.Medium)
+                .fontColor('#1E88E5').layoutWeight(1).textAlign(TextAlign.End)
+            }
+            .width('100%').margin({ top: 10 })
+
+            Row() {
+              ForEach(MOOD_KEYS, (key: string, index: number) => {
+                Row() {
+                  Circle({ width: 10, height: 10 })
+                    .fill(this.recordCounts[index] > 0 ? getMoodColor(key) : '#DDDDDD')
+                  Text(getMoodLabel(key)).fontSize(11)
+                    .fontColor(this.recordCounts[index] > 0 ? '#444444' : '#BBBBBB')
+                    .margin({ left: 3 })
+                }
+                .layoutWeight(1)
+              })
+            }
+            .width('100%').margin({ top: 6 })
+
+            Divider().color('#F0F0F0').margin({ top: 10, bottom: 10 })
+
+            Row() {
+              Text('最常记录的星期').fontSize(13).fontColor('#444444')
+              Text(this.busiestWeekday).fontSize(13).fontWeight(FontWeight.Medium)
+                .fontColor('#FB8C00').layoutWeight(1).textAlign(TextAlign.End)
+            }
+            .width('100%')
+
+            Divider().color('#F0F0F0').margin({ top: 10, bottom: 10 })
+
+            Row() {
+              Text('手账字数').fontSize(13).fontColor('#444444')
+              Text(`共 ${this.textStats.totalChars} 字`).fontSize(13).fontColor('#333333')
+                .layoutWeight(1).textAlign(TextAlign.End)
+            }
+            .width('100%')
+
+            Text(`平均每条 ${this.textStats.avgChars} 字${this.longestTip}`)
+              .fontSize(12).fontColor('#888888').width('100%').margin({ top: 4 })
+
+            Divider().color('#F0F0F0').margin({ top: 10, bottom: 10 })
+
+            Row() {
+              Text('带图手账').fontSize(13).fontColor('#444444')
+              Text(`${this.textStats.imageCount} 条`).fontSize(13).fontColor('#333333')
+                .layoutWeight(1).textAlign(TextAlign.End)
+            }
+            .width('100%')
+          }
+          .width('92%').padding(14).borderRadius(12)
+          .backgroundColor('#FFFFFF')
+          .border({ width: 1, color: '#EEEEEE' })
+          .margin({ bottom: 14 })
+
+          // 按周趋势
+          Column() {
+            Text('按周趋势（每周手账条数 · 颜色为该周主要情绪）')
+              .fontSize(13).fontColor('#666666').width('100%')
+
+            ForEach(this.weekBuckets, (b: WeekBucket) => {
+              Row() {
+                Text(`${b.label}`).fontSize(12).fontColor('#666666').width(42)
+                Row() {
+                  Row() {}
+                  .width(`${this.weekPercent(b.count)}%`)
+                  .height(8).borderRadius(4)
+                  .backgroundColor(b.dominant === '' ? '#E0E0E0' : getMoodColor(b.dominant))
+                }
+                .layoutWeight(1).height(8).borderRadius(4).backgroundColor('#F0F1F3')
+
+                Text(`${b.count}条`).fontSize(12).fontColor('#666666')
+                  .width(34).textAlign(TextAlign.End)
+                Text(b.dominant === '' ? '—' : getMoodLabel(b.dominant))
+                  .fontSize(11).fontColor('#888888').width(56).textAlign(TextAlign.End)
+              }
+              .width('100%').margin({ top: 10 })
+            }, (b: WeekBucket) => b.label + '|' + b.count + '|' + b.dominant)
+          }
+          .width('92%').padding(14).borderRadius(12)
+          .backgroundColor('#FFFFFF')
+          .border({ width: 1, color: '#EEEEEE' })
+          .margin({ bottom: 14 })
+
+          // 星期分布
+          Column() {
+            Text('星期分布（一周各天的手账条数）')
+              .fontSize(13).fontColor('#666666').width('100%')
+
+            Row() {
+              ForEach(WEEKDAY_LABELS, (label: string, index: number) => {
+                Column() {
+                  Text(`${this.weekdayCounts[WEEKDAY_ORDER[index]]}`)
+                    .fontSize(11).fontColor('#999999').height(16)
+                  Column() {
+                    Row() {}
+                    .width(16)
+                    .height(this.weekdayBarHeight(WEEKDAY_ORDER[index]))
+                    .backgroundColor('#64B5F6')
+                    .borderRadius(4)
+                  }
+                  .height(64).justifyContent(FlexAlign.End)
+                  Text(label).fontSize(12).fontColor('#666666').margin({ top: 5 })
+                }
+                .layoutWeight(1)
+              }, (label: string, index: number) =>
+              label + '|' + this.weekdayCounts[WEEKDAY_ORDER[index]])
+            }
+            .width('100%').margin({ top: 10 }).alignItems(VerticalAlign.Bottom)
+          }
+          .width('92%').padding(14).borderRadius(12)
+          .backgroundColor('#FFFFFF')
+          .border({ width: 1, color: '#EEEEEE' })
+          .margin({ bottom: 14 })
+        }
+
+        // 累计总览（历史全部记录）
+        if (this.allTime.totalRecords > 0) {
+          Column() {
+            Text('累计总览（全部历史记录）').fontSize(14).fontColor('#666666').width('100%')
+            Row() {
+              this.miniStat(`${this.allTime.totalDays}`, '累计天数')
+              this.miniStat(`${this.allTime.totalRecords}`, '累计手账')
+              this.miniStat(`${this.currentStreak}`, '当前连续')
+              this.miniStat(`${this.longestStreak}`, '最长连续')
+            }
+            .width('100%').margin({ top: 12 })
+
+            Divider().color('#F0F0F0').margin({ top: 12, bottom: 10 })
+
+            Row() {
+              Text('最常记录的情绪').fontSize(13).fontColor('#444444')
+              Circle({ width: 10, height: 10 })
+                .fill(getMoodColor(this.allTime.dominantMood)).margin({ left: 8 })
+              Text(`${getMoodLabel(this.allTime.dominantMood)}（占 ${this.allTime.dominantPercent}%）`)
+                .fontSize(13).fontColor('#333333').margin({ left: 4 })
+                .layoutWeight(1).textAlign(TextAlign.End)
+            }
+            .width('100%')
+          }
+          .width('92%').padding(14).borderRadius(12)
+          .backgroundColor('#FFFFFF')
+          .border({ width: 1, color: '#EEEEEE' })
+          .margin({ bottom: 14 })
         }
       }
       .width('100%').padding({ bottom: 20 })
