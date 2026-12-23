@@ -23,12 +23,14 @@ export class MoodService {
     return await MoodRepository.queryMonth(startDate, endDate);
   }
 
+  static async getAllMoodRecords(): Promise<MoodRecord[]> {
+    return await MoodRepository.queryAllRecords();
+  }
+
   static async removeRecord(id: number): Promise<void> {
     await MoodRepository.deleteRecord(id);
   }
 
-  // 按 happy / calm / anxious / tired 顺序返回“天数”
-  // 同一情绪同一天有多条手账时，只计 1 天
   static calcMoodCount(list: MoodRecord[]): number[] {
     const counts: number[] = [0, 0, 0, 0];
     const daySets: Array<Array<string>> = [[], [], [], []];

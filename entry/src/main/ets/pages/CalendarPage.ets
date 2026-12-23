@@ -2,6 +2,7 @@ import { router } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
 import { MoodService } from '../service/MoodService';
 import { MoodRecord, MOOD_KEYS, getMoodColor } from '../model/MoodEntity';
+import { StreakUtil } from '../utils/StreakUtil';
 
 const WEEK_TITLES: string[] = ['日', '一', '二', '三', '四', '五', '六'];
 
@@ -28,7 +29,6 @@ class MonthStatParams {
   }
 }
 
-// 日历格子：day=0 表示月初/月末的空白占位格
 class CalendarCell {
   day: number;
   dateStr: string;
@@ -52,6 +52,13 @@ struct CalendarPage {
   @State cellList: CalendarCell[] = [];
   @State moodList: MoodRecord[] = [];
   @State selectedDateStr: string = '';
+  // 打卡统计
+  @State streakDays: number = 0;
+  @State longestStreak: number = 0;
+  @State totalCheckDays: number = 0;
+  @State badgeEmoji: string = '💤';
+  @State badgeName: string = '等待第一次打卡';
+  @State nextTip: string = '';
 
   onPageShow(): void {
     this.refreshMonth();
@@ -65,11 +72,10 @@ struct CalendarPage {
     return `${year}-${this.pad(month)}-${this.pad(day)}`;
   }
 
-  // 按真实日历生成格子：月初按星期几补空位，月末补到整周
   private buildCells(): void {
     const year = this.currentYear;
     const month = this.currentMonth;
-    const firstWeekday = new Date(year, month - 1, 1).getDay(); // 0=周日
+    const firstWeekday = new Date(year, month - 1, 1).getDay();
     const dayCount = new Date(year, month, 0).getDate();
     const today = new Date();
     const todayStr = this.formatDate(today.getFullYear(), today.getMonth() + 1, today.getDate());
@@ -95,6 +101,30 @@ struct CalendarPage {
     const start = this.formatDate(this.currentYear, this.currentMonth, 1);
     const end = this.formatDate(this.currentYear, this.currentMonth, count);
     this.moodList = await MoodService.getMonthMood(start, end);
+    await this.refreshStreak();
+  }
+
+  // 统计连续打卡天数与徽章
+  private async refreshStreak(): Promise<void> {
+    const allRecords = await MoodService.getAllMoodRecords();
+    const dates: string[] = [];
+    allRecords.forEach((item: MoodRecord) => {
+      dates.push(item.dateStr);
+    });
+    const info = StreakUtil.calc(dates);
+    this.streakDays = info.currentStreak;
+    this.longestStreak = info.longestStreak;
+    this.totalCheckDays = info.totalDays;
+    const badge = StreakUtil.getBadge(info.currentStreak);
+    this.badgeEmoji = badge.emoji;
+    this.badgeName = badge.name;
+    const next = StreakUtil.getNextBadge(info.currentStreak);
+    if (next === null) {
+      this.nextTip = `已解锁全部徽章 · 累计 ${info.totalDays} 天 · 最长连续 ${info.longestStreak} 天`;
+    } else {
+      const need = next.threshold - info.currentStreak;
+      this.nextTip = `距离「${next.name}」还差 ${need} 天 · 累计 ${info.totalDays} 天 · 最长连续 ${info.longestStreak} 天`;
+    }
   }
 
   private changeMonth(delta: number): void {
@@ -116,7 +146,6 @@ struct CalendarPage {
     this.refreshMonth();
   }
 
-  // 点击顶部月份标题弹出日期选择器，可精确选到某一天
   private showDatePicker(): void {
     DatePickerDialog.show({
       start: new Date(2000, 0, 1),
@@ -132,7 +161,6 @@ struct CalendarPage {
     });
   }
 
-  // 当天出现过的情绪类型（去重，按 MOOD_KEYS 固定顺序，保证颜色块顺序稳定）
   private getDayMoods(dateStr: string): string[] {
     const result: string[] = [];
     MOOD_KEYS.forEach((mood: string) => {
@@ -159,7 +187,6 @@ struct CalendarPage {
     router.pushUrl({ url: 'pages/EditMoodPage', params: new EditParams(dateStr) });
   }
 
-  // 跳转到本月情绪统计页，带上当前日历显示的年月
   private goMonthStat(): void {
     router.pushUrl({
       url: 'pages/StatMonthPage',
@@ -193,6 +220,28 @@ struct CalendarPage {
       }
       .width('92%').justifyContent(FlexAlign.SpaceBetween).margin({ bottom: 6 })
 
+      // 连续打卡卡片
+      Column() {
+        Row() {
+          Text('🔥').fontSize(18)
+          Text(`连续打卡 ${this.streakDays} 天`)
+            .fontSize(15).fontWeight(FontWeight.Bold).fontColor('#EF6C00')
+            .margin({ left: 6 })
+          Text(`${this.badgeEmoji} ${this.badgeName}`)
+            .fontSize(13).fontColor('#7A5C1E')
+            .layoutWeight(1).textAlign(TextAlign.End)
+        }
+        .width('100%')
+
+        Text(this.nextTip)
+          .fontSize(12).fontColor('#9A7B3C')
+          .width('100%').margin({ top: 4 })
+      }
+      .width('92%').padding(10).borderRadius(12)
+      .backgroundColor('#FFF8E8')
+      .border({ width: 1, color: '#F5E1B8' })
+      .margin({ bottom: 8 })
+
       Row() {
         ForEach(WEEK_TITLES, (title: string) => {
           Text(title)
@@ -206,7 +255,6 @@ struct CalendarPage {
         ForEach(this.cellList, (cell: CalendarCell) => {
           GridItem() {
             Stack() {
-              // 背景层：无记录为浅灰；有记录按情绪种类均分成若干竖条
               if (cell.day > 0) {
                 if (this.getDayMoods(cell.dateStr).length === 0) {
                   Column() {}
@@ -224,7 +272,6 @@ struct CalendarPage {
                   .width('100%').height('100%')
                 }
               }
-              // 前景层：日期数字 + 有记录的小圆点
               if (cell.day > 0) {
                 Column() {
                   Text(cell.day.toString())

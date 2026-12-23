@@ -48,7 +48,6 @@ export class MoodRepository {
     await store.executeSql(sql, args);
   }
 
-  // 修改已有手账：只更新情绪、正文、图片，日期和创建时间保持不变
   static async updateRecord(record: MoodRecord): Promise<void> {
     const store = MoodRepository.store;
     if (store === null) {
@@ -105,6 +104,19 @@ export class MoodRepository {
     }
     const predicates = new relationalStore.RdbPredicates('MoodRecord');
     predicates.between('dateStr', startDate, endDate);
+    const resultSet = await store.query(predicates);
+    const list = MoodRepository.readAll(resultSet);
+    resultSet.close();
+    return list;
+  }
+
+  // 查询全部记录，用于连续打卡天数统计
+  static async queryAllRecords(): Promise<MoodRecord[]> {
+    const store = MoodRepository.store;
+    if (store === null) {
+      return [];
+    }
+    const predicates = new relationalStore.RdbPredicates('MoodRecord');
     const resultSet = await store.query(predicates);
     const list = MoodRepository.readAll(resultSet);
     resultSet.close();

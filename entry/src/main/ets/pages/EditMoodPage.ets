@@ -4,8 +4,8 @@ import { photoAccessHelper } from '@kit.MediaLibraryKit';
 import { MoodService } from '../service/MoodService';
 import { MoodRecord, MOOD_KEYS, getMoodLabel } from '../model/MoodEntity';
 import { PermissionUtil } from '../utils/PermissionUtil';
+import { StreakUtil } from '../utils/StreakUtil';
 
-// 新增时只传 dateStr；编辑时额外传 id、moodType、content、imageUri
 class EditParams {
   dateStr: string;
   id: number;
@@ -27,7 +27,7 @@ class EditParams {
 @Component
 struct EditMoodPage {
   @State dateStr: string = '';
-  @State recordId: number = 0;       // 0 表示新增，>0 表示编辑
+  @State recordId: number = 0;
   @State selectMood: string = 'happy';
   @State content: string = '';
   @State imageUri: string = '';
@@ -87,16 +87,33 @@ struct EditMoodPage {
     }
     await MoodService.initDatabase(getContext(this) as common.UIAbilityContext);
     if (this.recordId > 0) {
-      // 编辑模式：更新已有记录
       const record = new MoodRecord(this.recordId, this.dateStr, this.selectMood,
         this.content, this.imageUri, 0);
       await MoodService.updateMoodRecord(record);
       promptAction.showToast({ message: '修改成功' });
+      router.back();
+      return;
+    }
+
+    // 新增：先看这一天是否已有记录，用于判断是不是“当天首次打卡”
+    const existing = await MoodService.getDailyMood(this.dateStr);
+    const record = new MoodRecord(0, this.dateStr, this.selectMood,
+      this.content, this.imageUri, new Date().getTime());
+    await MoodService.saveMoodRecord(record);
+
+    if (existing.length === 0) {
+      // 当天首次打卡，给出连续打卡奖励提示
+      const allRecords = await MoodService.getAllMoodRecords();
+      const dates: string[] = [];
+      allRecords.forEach((item: MoodRecord) => {
+        dates.push(item.dateStr);
+      });
+      const info = StreakUtil.calc(dates);
+      const badge = StreakUtil.getBadge(info.currentStreak);
+      promptAction.showToast({
+        message: `打卡成功！已连续 ${info.currentStreak} 天，解锁「${badge.emoji} ${badge.name}」`
+      });
     } else {
-      // 新增模式：插入新记录
-      const record = new MoodRecord(0, this.dateStr, this.selectMood,
-        this.content, this.imageUri, new Date().getTime());
-      await MoodService.saveMoodRecord(record);
       promptAction.showToast({ message: '保存成功' });
     }
     router.back();
