@@ -43,6 +43,98 @@ class CalendarCell {
   }
 }
 
+class Point {
+  x: number;
+  y: number;
+  constructor(x: number, y: number) {
+    this.x = x;
+    this.y = y;
+  }
+}
+
+// 日历格子背景：1 种整格、2 种左右各半、3 种 Y 形斜切、4 种 2×2 四宫格
+@Component
+struct MoodCellBackground {
+  @Prop moods: string[] = [];
+  private settings: RenderingContextSettings = new RenderingContextSettings(true);
+  private ctx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.settings);
+
+  private fillPolygon(points: Point[], color: string): void {
+    if (points.length < 3) {
+      return;
+    }
+    this.ctx.beginPath();
+    this.ctx.moveTo(points[0].x, points[0].y);
+    for (let i = 1; i < points.length; i++) {
+      this.ctx.lineTo(points[i].x, points[i].y);
+    }
+    this.ctx.closePath();
+    this.ctx.fillStyle = color;
+    this.ctx.fill();
+  }
+
+  private draw(): void {
+    const w = this.ctx.width;
+    const h = this.ctx.height;
+    this.ctx.clearRect(0, 0, w, h);
+    const count = this.moods.length;
+    if (count === 0) {
+      this.ctx.fillStyle = '#F2F3F5';
+      this.ctx.fillRect(0, 0, w, h);
+      return;
+    }
+    if (count === 1) {
+      this.ctx.fillStyle = getMoodColor(this.moods[0]);
+      this.ctx.fillRect(0, 0, w, h);
+      return;
+    }
+    if (count === 2) {
+      this.ctx.fillStyle = getMoodColor(this.moods[0]);
+      this.ctx.fillRect(0, 0, w / 2, h);
+      this.ctx.fillStyle = getMoodColor(this.moods[1]);
+      this.ctx.fillRect(w / 2, 0, w / 2, h);
+      return;
+    }
+    if (count === 3) {
+      // Y 形斜切：交点位于格子正中；改成 h * 2 / 3 则三块面积严格相等
+      const mx = w / 2;
+      const jy = h * 0.5;
+      // 上方三角
+      this.fillPolygon([
+        new Point(0, 0), new Point(w, 0), new Point(mx, jy)
+      ], getMoodColor(this.moods[0]));
+      // 左下区域
+      this.fillPolygon([
+        new Point(0, 0), new Point(mx, jy), new Point(mx, h), new Point(0, h)
+      ], getMoodColor(this.moods[1]));
+      // 右下区域
+      this.fillPolygon([
+        new Point(w, 0), new Point(mx, jy), new Point(mx, h), new Point(w, h)
+      ], getMoodColor(this.moods[2]));
+      return;
+    }
+    // 4 种：2×2 四宫格，固定位置 左上/右上/左下/右下
+    const halfW = w / 2;
+    const halfH = h / 2;
+    this.ctx.fillStyle = getMoodColor(this.moods[0]);
+    this.ctx.fillRect(0, 0, halfW, halfH);
+    this.ctx.fillStyle = getMoodColor(this.moods[1]);
+    this.ctx.fillRect(halfW, 0, halfW, halfH);
+    this.ctx.fillStyle = getMoodColor(this.moods[2]);
+    this.ctx.fillRect(0, halfH, halfW, halfH);
+    this.ctx.fillStyle = getMoodColor(this.moods[3]);
+    this.ctx.fillRect(halfW, halfH, halfW, halfH);
+  }
+
+  build() {
+    Canvas(this.ctx)
+      .width('100%').height('100%')
+      .onReady(() => {
+        this.draw();
+      })
+  }
+}
+
 @Entry
 @Component
 struct CalendarPage {
@@ -52,7 +144,6 @@ struct CalendarPage {
   @State cellList: CalendarCell[] = [];
   @State moodList: MoodRecord[] = [];
   @State selectedDateStr: string = '';
-  // 打卡统计
   @State streakDays: number = 0;
   @State longestStreak: number = 0;
   @State totalCheckDays: number = 0;
@@ -104,7 +195,6 @@ struct CalendarPage {
     await this.refreshStreak();
   }
 
-  // 统计连续打卡天数与徽章
   private async refreshStreak(): Promise<void> {
     const allRecords = await MoodService.getAllMoodRecords();
     const dates: string[] = [];
@@ -161,6 +251,7 @@ struct CalendarPage {
     });
   }
 
+  // 当天出现过的情绪类型（去重，按 MOOD_KEYS 固定顺序）
   private getDayMoods(dateStr: string): string[] {
     const result: string[] = [];
     MOOD_KEYS.forEach((mood: string) => {
@@ -255,23 +346,11 @@ struct CalendarPage {
         ForEach(this.cellList, (cell: CalendarCell) => {
           GridItem() {
             Stack() {
+              // 背景层：Canvas 按当天情绪种类绘制
               if (cell.day > 0) {
-                if (this.getDayMoods(cell.dateStr).length === 0) {
-                  Column() {}
-                  .width('100%').height('100%')
-                  .backgroundColor('#F2F3F5')
-                } else {
-                  Row() {
-                    ForEach(this.getDayMoods(cell.dateStr), (mood: string) => {
-                      Column() {}
-                      .layoutWeight(1)
-                      .height('100%')
-                      .backgroundColor(getMoodColor(mood))
-                    }, (mood: string) => `${cell.dateStr}-${mood}`)
-                  }
-                  .width('100%').height('100%')
-                }
+                MoodCellBackground({ moods: this.getDayMoods(cell.dateStr) })
               }
+              // 前景层：日期数字 + 有记录的小圆点
               if (cell.day > 0) {
                 Column() {
                   Text(cell.day.toString())
@@ -298,7 +377,7 @@ struct CalendarPage {
               }
             })
           }
-        }, (cell: CalendarCell) => cell.dateStr)
+        }, (cell: CalendarCell) => cell.dateStr + '|' + this.getDayMoods(cell.dateStr).join(','))
       }
       .columnsTemplate('1fr 1fr 1fr 1fr 1fr 1fr 1fr')
       .columnsGap(4).rowsGap(4)
