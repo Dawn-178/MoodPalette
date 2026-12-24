@@ -314,6 +314,7 @@ struct EditMoodPage {
                 .backgroundColor(this.selectMood === key
                   ? $r('app.color.btn_accent') : $r('app.color.chip_bg'))
                 .fontColor($r('app.color.text_inverse'))
+                .accessibilityText(`心情：${getMoodLabel(key)}${this.selectMood === key ? '，已选中' : ''}`)
                 .margin({ right: 8, bottom: 8 })
                 .onClick(() => { this.selectMood = key; })
             })
@@ -337,13 +338,27 @@ struct EditMoodPage {
                   .width(96).height(96)
                   .objectFit(ImageFit.Cover)
                   .borderRadius(8)
-                Button('×')
-                  .fontSize(12).fontColor($r('app.color.text_inverse'))
-                  .width(22).height(22)
-                  .padding(0).borderRadius(11)
-                  .backgroundColor($r('app.color.image_close_bg'))
-                  .margin({ right: 2, top: 2 })
-                  .onClick(() => { this.removeImage(index); })
+                // 视觉仍是 22×22 圆点，外层用 44×44 透明按钮扩大点击区（不超出缩略图范围，避免误触相邻图片）
+                Button() {
+                  Stack({ alignContent: Alignment.TopEnd }) {
+                    Text('×')
+                      .fontSize(12)
+                      .fontColor($r('app.color.text_inverse'))
+                      .width(22).height(22)
+                      .lineHeight(22)
+                      .textAlign(TextAlign.Center)
+                      .borderRadius(11)
+                      .backgroundColor($r('app.color.image_close_bg'))
+                      .margin({ right: 2, top: 2 })
+                  }
+                  .width('100%').height('100%')
+                }
+                .width(44).height(44)
+                .padding(0)
+                .borderRadius(22)
+                .backgroundColor(Color.Transparent)
+                .accessibilityText(`删除第 ${index + 1} 张图片`)
+                .onClick(() => { this.removeImage(index); })
               }
               .width(96).height(96).margin({ right: 8, bottom: 8 })
             }, (uri: string, index: number) => this.imageTick + '_' + index + '_' + uri)

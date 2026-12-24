@@ -183,6 +183,7 @@ struct StatDetailPage {
                         .objectFit(ImageFit.Cover)
                         .borderRadius(8)
                         .margin({ right: 6, top: 6 })
+                        .accessibilityText(`查看第 ${index + 1} 张图片大图`)
                         .onClick(() => { this.previewUri = uri; })
                     }, (uri: string, index: number) =>
                     item.id + '_' + index + '_' + uri + '_' + item.imageUri.length)
@@ -234,6 +235,7 @@ struct StatDetailPage {
           Image(this.previewUri)
             .width('100%').layoutWeight(1)
             .objectFit(ImageFit.Contain)
+            .accessibilityText('图片预览，点击退出全屏')
             .onClick(() => { this.previewUri = ''; })
 
           Text('点击图片或空白处退出全屏')

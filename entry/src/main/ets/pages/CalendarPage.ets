@@ -1,7 +1,7 @@
 import { router } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
 import { MoodService } from '../service/MoodService';
-import { MoodRecord, MOOD_KEYS, getMoodColor } from '../model/MoodEntity';
+import { MoodRecord, MOOD_KEYS, getMoodLabel, getMoodColor } from '../model/MoodEntity';
 import { StreakUtil } from '../utils/StreakUtil';
 import { QuoteUtil } from '../utils/QuoteUtil';
 import { EmptyGuide } from '../components/EmptyGuide';
@@ -335,6 +335,25 @@ struct CalendarPage {
     return $r('app.color.text_primary');
   }
 
+  // 读屏文案：日期 + 是否今天 + 当天记录的情绪，供无障碍服务朗读
+  private cellAccessibility(cell: CalendarCell): string {
+    let text = `${this.currentYear}年${this.currentMonth}月${cell.day}日`;
+    if (cell.isToday) {
+      text += '，今天';
+    }
+    const moods = this.getDayMoods(cell.dateStr);
+    if (moods.length > 0) {
+      const labels: string[] = [];
+      moods.forEach((m: string) => {
+        labels.push(getMoodLabel(m));
+      });
+      text += '，已记录：' + labels.join('、');
+    } else {
+      text += '，暂无记录';
+    }
+    return text;
+  }
+
   private goDetail(dateStr: string): void {
     router.pushUrl({ url: 'pages/StatDetailPage', params: new DetailParams(dateStr) });
   }
@@ -359,12 +378,19 @@ struct CalendarPage {
   build() {
     Column() {
       Row() {
-        Button('<').onClick(() => { this.changeMonth(-1); })
+        Button('<')
+          .width(44).height(44)
+          .accessibilityText('上个月')
+          .onClick(() => { this.changeMonth(-1); })
         Text(`${this.monthTitle} ▾`)
           .fontSize(20).fontWeight(FontWeight.Medium)
           .layoutWeight(1).textAlign(TextAlign.Center)
+          .accessibilityText(`${this.monthTitle}，点击选择年月`)
           .onClick(() => { this.showDatePicker(); })
-        Button('>').onClick(() => { this.changeMonth(1); })
+        Button('>')
+          .width(44).height(44)
+          .accessibilityText('下个月')
+          .onClick(() => { this.changeMonth(1); })
       }
       .width('92%').margin({ top: 12, bottom: 6 })
 
@@ -470,9 +496,12 @@ struct CalendarPage {
               }
             }
             .width('100%').height(56)
+            .constraintSize({ minWidth: 44, minHeight: 44 })
             .backgroundColor($r('app.color.track_bg'))
             .borderRadius(8)
             .clip(true)
+            .accessibilityGroup(true)
+            .accessibilityText(this.cellAccessibility(cell))
             .border({
               width: (cell.isToday || cell.isSelected) ? 2 : 0,
               color: cell.isToday ? $r('app.color.primary') : $r('app.color.orange_text')
