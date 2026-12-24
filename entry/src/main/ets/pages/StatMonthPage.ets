@@ -4,6 +4,7 @@ import { MoodService } from '../service/MoodService';
 import { MoodRecord, MOOD_KEYS, getMoodColor, getMoodLabel } from '../model/MoodEntity';
 import { StatsUtil, WeekBucket, TextStats, AllTimeStats } from '../utils/StatsUtil';
 import { StreakUtil } from '../utils/StreakUtil';
+import { EmptyGuide } from '../components/EmptyGuide';
 
 const WEEKDAY_LABELS: string[] = ['一', '二', '三', '四', '五', '六', '日'];
 const WEEKDAY_ORDER: number[] = [1, 2, 3, 4, 5, 6, 0]; // 展示顺序：周一~周日，对应 getDay()
@@ -15,6 +16,13 @@ class MonthStatParams {
   constructor(year: number, month: number) {
     this.year = year;
     this.month = month;
+  }
+}
+
+class AddParams {
+  dateStr: string;
+  constructor(dateStr: string) {
+    this.dateStr = dateStr;
   }
 }
 
@@ -44,6 +52,7 @@ struct StatMonthPage {
   @State dominantMood: string = '';        // 本月主要情绪（并列时取第一位，用于激励语）
   @State dominantPercent: number = 0;
   @State tipText: string = '';
+  @State loaded: boolean = false;          // 数据加载完成标记，避免空状态卡片闪现
 
   aboutToAppear(): void {
     const raw = router.getParams() as MonthStatParams;
@@ -55,11 +64,25 @@ struct StatMonthPage {
         this.month = raw.month;
       }
     }
+  }
+
+  // 每次回到本页都重新加载（从编辑页保存返回后能看到最新统计）
+  onPageShow(): void {
     this.loadData();
   }
 
   private pad(n: number): string {
     return n < 10 ? '0' + n : '' + n;
+  }
+
+  private todayStr(): string {
+    const today = new Date();
+    return `${today.getFullYear()}-${this.pad(today.getMonth() + 1)}-${this.pad(today.getDate())}`;
+  }
+
+  // 一键去记今天的心情（新用户空状态引导）
+  private goAddToday(): void {
+    router.pushUrl({ url: 'pages/EditMoodPage', params: new AddParams(this.todayStr()) });
   }
 
   private async loadData(): Promise<void> {
@@ -121,6 +144,7 @@ struct StatMonthPage {
     this.longestStreak = info.longestStreak;
 
     this.calcDominant(this.recordCounts.length > 0 ? this.recordCounts : [0, 0, 0, 0, 0, 0], monthList.length);
+    this.loaded = true;
   }
 
   private calcDominant(counts: number[], total: number): void {
@@ -276,7 +300,15 @@ struct StatMonthPage {
         .width('92%').padding({ top: 14, bottom: 14 }).borderRadius(12)
         .backgroundColor('#F7F9FC').margin({ bottom: 14 })
 
-        if (this.totalRecords === 0) {
+        // 新用户空状态引导：没有任何历史手账时显示，一键去写第一篇
+        if (this.loaded && this.allTime.totalRecords === 0) {
+          EmptyGuide({
+            title: '还没有手账',
+            desc: '点这里记一笔，写下今天的心情吧',
+            actionText: '＋ 记一笔',
+            onAction: () => { this.goAddToday(); }
+          })
+        } else if (this.totalRecords === 0) {
           Text('本月暂无手账记录').fontColor('#888888').margin(20)
         } else {
           // 主要情绪 + 激励语：并列最高时全部列出，如「😄开心/😴疲惫」

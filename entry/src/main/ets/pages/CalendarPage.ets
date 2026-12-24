@@ -4,6 +4,7 @@ import { MoodService } from '../service/MoodService';
 import { MoodRecord, MOOD_KEYS, getMoodColor } from '../model/MoodEntity';
 import { StreakUtil } from '../utils/StreakUtil';
 import { QuoteUtil } from '../utils/QuoteUtil';
+import { EmptyGuide } from '../components/EmptyGuide';
 
 const WEEK_TITLES: string[] = ['日', '一', '二', '三', '四', '五', '六'];
 
@@ -176,6 +177,8 @@ struct CalendarPage {
   @State streakDays: number = 0;
   @State longestStreak: number = 0;
   @State totalCheckDays: number = 0;
+  @State totalRecords: number = 0;        // 全部历史记录条数，用于判断是否为新用户（空状态）
+  @State loaded: boolean = false;         // 首帧数据加载完成前不显示空状态，避免闪现
   @State badgeEmoji: string = '💤';
   @State badgeName: string = '等待第一次打卡';
   @State nextTip: string = '';
@@ -248,6 +251,7 @@ struct CalendarPage {
 
   private async refreshStreak(): Promise<void> {
     const allRecords = await MoodService.getAllMoodRecords();
+    this.totalRecords = allRecords.length;
     const dates: string[] = [];
     allRecords.forEach((item: MoodRecord) => {
       dates.push(item.dateStr);
@@ -266,6 +270,7 @@ struct CalendarPage {
       const need = next.threshold - info.currentStreak;
       this.nextTip = `距离「${next.name}」还差 ${need} 天 · 累计 ${info.totalDays} 天 · 最长连续 ${info.longestStreak} 天`;
     }
+    this.loaded = true;
   }
 
   private changeMonth(delta: number): void {
@@ -367,27 +372,37 @@ struct CalendarPage {
       }
       .width('92%').justifyContent(FlexAlign.SpaceBetween).margin({ bottom: 6 })
 
-      // 连续打卡卡片
-      Column() {
-        Row() {
-          Text('🔥').fontSize(18)
-          Text(`连续打卡 ${this.streakDays} 天`)
-            .fontSize(15).fontWeight(FontWeight.Bold).fontColor('#EF6C00')
-            .margin({ left: 6 })
-          Text(`${this.badgeEmoji} ${this.badgeName}`)
-            .fontSize(13).fontColor('#7A5C1E')
-            .layoutWeight(1).textAlign(TextAlign.End)
-        }
-        .width('100%')
+      // 新用户空状态引导：一条手账都没有时，用引导卡片替代连续打卡卡片，一键去记第一笔
+      if (this.loaded && this.totalRecords === 0) {
+        EmptyGuide({
+          title: '还没有手账',
+          desc: '点这里记一笔，写下今天的心情吧',
+          actionText: '＋ 记一笔',
+          onAction: () => { this.goEditToday(); }
+        })
+      } else {
+        // 连续打卡卡片
+        Column() {
+          Row() {
+            Text('🔥').fontSize(18)
+            Text(`连续打卡 ${this.streakDays} 天`)
+              .fontSize(15).fontWeight(FontWeight.Bold).fontColor('#EF6C00')
+              .margin({ left: 6 })
+            Text(`${this.badgeEmoji} ${this.badgeName}`)
+              .fontSize(13).fontColor('#7A5C1E')
+              .layoutWeight(1).textAlign(TextAlign.End)
+          }
+          .width('100%')
 
-        Text(this.nextTip)
-          .fontSize(12).fontColor('#9A7B3C')
-          .width('100%').margin({ top: 4 })
+          Text(this.nextTip)
+            .fontSize(12).fontColor('#9A7B3C')
+            .width('100%').margin({ top: 4 })
+        }
+        .width('92%').padding(10).borderRadius(12)
+        .backgroundColor('#FFF8E8')
+        .border({ width: 1, color: '#F5E1B8' })
+        .margin({ bottom: 8 })
       }
-      .width('92%').padding(10).borderRadius(12)
-      .backgroundColor('#FFF8E8')
-      .border({ width: 1, color: '#F5E1B8' })
-      .margin({ bottom: 8 })
 
       // 每日一句卡片
       Column() {
