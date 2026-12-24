@@ -4,6 +4,7 @@ import { MoodService } from '../service/MoodService';
 import { MoodRecord, MOOD_KEYS, getMoodColor } from '../model/MoodEntity';
 import { StreakUtil } from '../utils/StreakUtil';
 import { QuoteUtil } from '../utils/QuoteUtil';
+import { ThemeUtil } from '../utils/Theme';
 import { EmptyGuide } from '../components/EmptyGuide';
 
 const WEEK_TITLES: string[] = ['日', '一', '二', '三', '四', '五', '六'];
@@ -81,7 +82,8 @@ struct MoodCellBackground {
     this.ctx.clearRect(0, 0, w, h);
     const count = this.moods.length;
     if (count === 0) {
-      this.ctx.fillStyle = '#F2F3F5';
+      // Canvas 不能直接用 $r 资源，按当前深浅模式读取 track_bg 的颜色字符串
+      this.ctx.fillStyle = ThemeUtil.colorString(getContext(this), 'track_bg', '#F2F3F5');
       this.ctx.fillRect(0, 0, w, h);
       return;
     }
@@ -320,6 +322,21 @@ struct CalendarPage {
     return result;
   }
 
+  // 日期数字颜色：有情绪色块的格子底色始终是浅色情绪色，文字固定用深色保证对比度
+  private dateTextColor(cell: CalendarCell): ResourceColor {
+    const hasMood = this.getDayMoods(cell.dateStr).length > 0;
+    if (hasMood) {
+      return $r('app.color.on_mood');
+    }
+    if (cell.isToday) {
+      return $r('app.color.primary');
+    }
+    if (cell.isSelected) {
+      return $r('app.color.orange_accent');
+    }
+    return $r('app.color.text_primary');
+  }
+
   private goDetail(dateStr: string): void {
     router.pushUrl({ url: 'pages/StatDetailPage', params: new DetailParams(dateStr) });
   }
@@ -356,18 +373,18 @@ struct CalendarPage {
       Row() {
         Button('本月统计')
           .fontSize(13).height(30)
-          .backgroundColor('#EEF3F8')
-          .fontColor('#1E88E5')
+          .backgroundColor($r('app.color.primary_soft_bg'))
+          .fontColor($r('app.color.primary'))
           .onClick(() => { this.goMonthStat(); })
         Button('回到今天')
           .fontSize(13).height(30)
-          .backgroundColor('#EEF3F8')
-          .fontColor('#1E88E5')
+          .backgroundColor($r('app.color.primary_soft_bg'))
+          .fontColor($r('app.color.primary'))
           .onClick(() => { this.goToday(); })
         Button('导出备份')
           .fontSize(13).height(30)
-          .backgroundColor('#EEF3F8')
-          .fontColor('#1E88E5')
+          .backgroundColor($r('app.color.primary_soft_bg'))
+          .fontColor($r('app.color.primary'))
           .onClick(() => { this.goDataPage(); })
       }
       .width('92%').justifyContent(FlexAlign.SpaceBetween).margin({ bottom: 6 })
@@ -386,21 +403,21 @@ struct CalendarPage {
           Row() {
             Text('🔥').fontSize(18)
             Text(`连续打卡 ${this.streakDays} 天`)
-              .fontSize(15).fontWeight(FontWeight.Bold).fontColor('#EF6C00')
+              .fontSize(15).fontWeight(FontWeight.Bold).fontColor($r('app.color.orange_accent'))
               .margin({ left: 6 })
             Text(`${this.badgeEmoji} ${this.badgeName}`)
-              .fontSize(13).fontColor('#7A5C1E')
+              .fontSize(13).fontColor($r('app.color.streak_badge'))
               .layoutWeight(1).textAlign(TextAlign.End)
           }
           .width('100%')
 
           Text(this.nextTip)
-            .fontSize(12).fontColor('#9A7B3C')
+            .fontSize(12).fontColor($r('app.color.streak_tip'))
             .width('100%').margin({ top: 4 })
         }
         .width('92%').padding(10).borderRadius(12)
-        .backgroundColor('#FFF8E8')
-        .border({ width: 1, color: '#F5E1B8' })
+        .backgroundColor($r('app.color.streak_bg'))
+        .border({ width: 1, color: $r('app.color.streak_border') })
         .margin({ bottom: 8 })
       }
 
@@ -408,28 +425,28 @@ struct CalendarPage {
       Column() {
         Row() {
           Text('🍀 每日一句')
-            .fontSize(13).fontWeight(FontWeight.Medium).fontColor('#2E7D32')
+            .fontSize(13).fontWeight(FontWeight.Medium).fontColor($r('app.color.quote_accent'))
           Blank()
           Button('换一句')
             .fontSize(12).height(26)
-            .backgroundColor('#E8F5E9').fontColor('#2E7D32')
+            .backgroundColor($r('app.color.quote_btn_bg')).fontColor($r('app.color.quote_accent'))
             .onClick(() => { this.changeQuote(); })
         }
         .width('100%')
 
         Text(this.quoteText)
-          .fontSize(14).fontColor('#33512F').lineHeight(21)
+          .fontSize(14).fontColor($r('app.color.quote_text')).lineHeight(21)
           .width('100%').margin({ top: 6 })
       }
       .width('92%').padding(10).borderRadius(12)
-      .backgroundColor('#F4FAF2')
-      .border({ width: 1, color: '#D9EBD3' })
+      .backgroundColor($r('app.color.quote_bg'))
+      .border({ width: 1, color: $r('app.color.quote_border') })
       .margin({ bottom: 8 })
 
       Row() {
         ForEach(WEEK_TITLES, (title: string) => {
           Text(title)
-            .fontSize(13).fontColor('#888888')
+            .fontSize(13).fontColor($r('app.color.text_hint'))
             .textAlign(TextAlign.Center).layoutWeight(1)
         })
       }
@@ -449,7 +466,7 @@ struct CalendarPage {
                   Text(cell.day.toString())
                     .fontSize(15)
                     .fontWeight((cell.isToday || cell.isSelected) ? FontWeight.Bold : FontWeight.Normal)
-                    .fontColor(cell.isToday ? '#1E88E5' : (cell.isSelected ? '#EF6C00' : '#333333'))
+                    .fontColor(this.dateTextColor(cell))
                 }
                 .justifyContent(FlexAlign.Center)
               }
@@ -459,7 +476,7 @@ struct CalendarPage {
             .clip(true)
             .border({
               width: (cell.isToday || cell.isSelected) ? 2 : 0,
-              color: cell.isToday ? '#1E88E5' : '#FB8C00'
+              color: cell.isToday ? $r('app.color.primary') : $r('app.color.orange_text')
             })
             .onClick(() => {
               if (cell.day > 0) {
@@ -478,6 +495,7 @@ struct CalendarPage {
         .onClick(() => { this.goEditToday(); })
     }
     .width('100%').height('100%')
-    .backgroundColor('#FFFFFF')
+    .backgroundColor($r('app.color.page_bg'))
+    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
   }
 }

@@ -167,7 +167,7 @@ struct EditMoodPage {
       },
       secondaryButton: {
         value: '删除',
-        fontColor: '#E53935',
+        fontColor: $r('app.color.danger'),
         action: () => {
           this.deleteRecord();
         }
@@ -276,8 +276,8 @@ struct EditMoodPage {
             if (this.recordId > 0) {
               Button('删除')
                 .fontSize(14).height(32)
-                .backgroundColor('#FDECEC')
-                .fontColor('#E53935')
+                .backgroundColor($r('app.color.danger_bg'))
+                .fontColor($r('app.color.danger'))
                 .enabled(!this.saving && !this.deleting)
                 .onClick(() => { this.confirmDelete(); })
             }
@@ -286,7 +286,8 @@ struct EditMoodPage {
         }
         .width('92%').margin(12)
 
-        Text(`日期：${this.dateStr}`).fontSize(14).fontColor('#666666').width('92%')
+        Text(`日期：${this.dateStr}`)
+          .fontSize(14).fontColor($r('app.color.text_tertiary')).width('92%')
 
         if (this.recordId > 0) {
           // 编辑模式：心情只读展示，不可更改
@@ -298,19 +299,21 @@ struct EditMoodPage {
             Text(getMoodLabel(this.originalMood))
               .fontSize(18).fontWeight(FontWeight.Medium).margin({ left: 8 })
             Text('🔒 已锁定')
-              .fontSize(12).fontColor('#999999')
+              .fontSize(12).fontColor($r('app.color.text_faint'))
               .layoutWeight(1).textAlign(TextAlign.End)
           }
           .width('92%').padding(12).borderRadius(10)
-          .backgroundColor('#F5F6F8')
-          .border({ width: 1, color: '#E5E7EB' })
+          .backgroundColor($r('app.color.surface_soft'))
+          .border({ width: 1, color: $r('app.color.border_soft') })
         } else {
           // 新增模式：可选 6 种情绪
           Text('选择情绪').width('92%').fontSize(16).margin({ top: 14, bottom: 6 })
           Flex({ wrap: FlexWrap.Wrap }) {
             ForEach(MOOD_KEYS, (key: string) => {
               Button(getMoodLabel(key))
-                .backgroundColor(this.selectMood === key ? '#42A5F5' : '#CCCCCC')
+                .backgroundColor(this.selectMood === key
+                  ? $r('app.color.btn_accent') : $r('app.color.chip_bg'))
+                .fontColor($r('app.color.text_inverse'))
                 .margin({ right: 8, bottom: 8 })
                 .onClick(() => { this.selectMood = key; })
             })
@@ -335,10 +338,10 @@ struct EditMoodPage {
                   .objectFit(ImageFit.Cover)
                   .borderRadius(8)
                 Button('×')
-                  .fontSize(12).fontColor('#FFFFFF')
+                  .fontSize(12).fontColor($r('app.color.text_inverse'))
                   .width(22).height(22)
                   .padding(0).borderRadius(11)
-                  .backgroundColor('#CC555555')
+                  .backgroundColor($r('app.color.image_close_bg'))
                   .margin({ right: 2, top: 2 })
                   .onClick(() => { this.removeImage(index); })
               }
@@ -348,7 +351,7 @@ struct EditMoodPage {
           .width('92%').margin({ top: 12 })
 
           Text('点右上角 × 可删除该图片')
-            .fontSize(12).fontColor('#999999').textAlign(TextAlign.Center)
+            .fontSize(12).fontColor($r('app.color.text_faint')).textAlign(TextAlign.Center)
             .width('92%').margin({ top: 2 })
         }
 
@@ -360,6 +363,7 @@ struct EditMoodPage {
       .width('100%').padding({ bottom: 20 })
     }
     .width('100%').height('100%')
-    .backgroundColor('#FFFFFF')
+    .backgroundColor($r('app.color.page_bg'))
+    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
   }
 }

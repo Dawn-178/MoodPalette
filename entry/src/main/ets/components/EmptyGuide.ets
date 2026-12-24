@@ -11,15 +11,15 @@ export struct EmptyGuide {
     Column() {
       Text('🎨').fontSize(42)
       Text(this.title)
-        .fontSize(17).fontWeight(FontWeight.Bold).fontColor('#333333')
+        .fontSize(17).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary'))
         .margin({ top: 10 })
       Text(this.desc)
-        .fontSize(13).fontColor('#888888').lineHeight(20)
+        .fontSize(13).fontColor($r('app.color.text_hint')).lineHeight(20)
         .textAlign(TextAlign.Center).margin({ top: 6 })
       Button(this.actionText)
         .fontSize(15).height(40)
         .padding({ left: 26, right: 26 })
-        .backgroundColor('#42A5F5')
+        .backgroundColor($r('app.color.btn_accent'))
         .margin({ top: 14 })
         .onClick(() => {
           this.onAction();
@@ -28,8 +28,8 @@ export struct EmptyGuide {
     .width('92%')
     .padding({ top: 22, bottom: 22, left: 16, right: 16 })
     .borderRadius(14)
-    .backgroundColor('#F3F8FF')
-    .border({ width: 1, color: '#DCEAFB' })
+    .backgroundColor($r('app.color.guide_bg'))
+    .border({ width: 1, color: $r('app.color.guide_border') })
     .margin({ bottom: 8 })
   }
 }

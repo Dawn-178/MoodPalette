@@ -105,7 +105,7 @@ struct StatDetailPage {
       },
       secondaryButton: {
         value: '删除',
-        fontColor: '#E53935',
+        fontColor: $r('app.color.danger'),
         action: () => {
           this.deleteItem(item.id);
         }
@@ -163,13 +163,17 @@ struct StatDetailPage {
             .width('92%').margin({ top: 8, bottom: 6 })
 
           if (this.dayRecords.length === 0) {
-            Text('当日暂无手账记录').fontColor('#888888').margin(16)
+            Text('当日暂无手账记录')
+              .fontColor($r('app.color.text_hint')).margin(16)
           } else {
             ForEach(this.dayRecords, (item: MoodRecord) => {
               Column() {
-                Text(getMoodLabel(item.moodType)).fontSize(18)
+                // 卡片底色为固定的浅色情绪色，文字统一用深色，深浅模式都清晰
+                Text(getMoodLabel(item.moodType))
+                  .fontSize(18).fontColor($r('app.color.on_mood'))
                 if (item.content.length > 0) {
-                  Text(item.content).fontSize(14).margin(6)
+                  Text(item.content)
+                    .fontSize(14).fontColor($r('app.color.on_mood')).margin(6)
                 }
                 if (item.imageUri.length > 0) {
                   Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Center }) {
@@ -186,16 +190,18 @@ struct StatDetailPage {
                   .width('100%').margin({ top: 2 })
 
                   Text('点击图片可放大预览')
-                    .fontSize(11).fontColor('#777777').textAlign(TextAlign.Center)
+                    .fontSize(11).fontColor($r('app.color.on_mood_sub')).textAlign(TextAlign.Center)
                     .width('100%').margin({ top: 4 })
                 }
                 Row() {
                   Button('编辑').fontSize(12)
-                    .backgroundColor('#FFFFFF').fontColor('#1E88E5')
+                    .backgroundColor($r('app.color.mood_card_btn_bg'))
+                    .fontColor($r('app.color.mood_card_btn_font'))
                     .margin({ right: 8 })
                     .onClick(() => { this.goEdit(item); })
                   Button('删除').fontSize(12)
-                    .backgroundColor('#E57373')
+                    .backgroundColor($r('app.color.mood_card_delete_bg'))
+                    .fontColor($r('app.color.text_inverse'))
                     .onClick(() => { this.confirmDelete(item); })
                 }
                 .width('100%').justifyContent(FlexAlign.Center).margin({ top: 8 })
@@ -209,17 +215,18 @@ struct StatDetailPage {
         .width('100%').padding({ bottom: 20 })
       }
       .width('100%').height('100%')
-      .backgroundColor('#FFFFFF')
+      .backgroundColor($r('app.color.page_bg'))
 
       // 全屏图片预览层
       if (this.previewUri.length > 0) {
         Column() {
           Row() {
-            Text('图片预览').fontSize(14).fontColor('#FFFFFF')
+            Text('图片预览').fontSize(14).fontColor($r('app.color.preview_text'))
             Blank()
             Button('退出全屏')
               .fontSize(13).height(30)
-              .backgroundColor('#33FFFFFF').fontColor('#FFFFFF')
+              .backgroundColor($r('app.color.preview_btn_bg'))
+              .fontColor($r('app.color.preview_text'))
               .onClick(() => { this.previewUri = ''; })
           }
           .width('92%').margin({ top: 12, bottom: 8 })
@@ -230,14 +237,17 @@ struct StatDetailPage {
             .onClick(() => { this.previewUri = ''; })
 
           Text('点击图片或空白处退出全屏')
-            .fontSize(12).fontColor('#BBBBBB')
+            .fontSize(12).fontColor($r('app.color.preview_hint'))
             .margin({ bottom: 20, top: 10 })
         }
         .width('100%').height('100%')
-        .backgroundColor('#000000')
+        .backgroundColor($r('app.color.preview_bg'))
+        .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
         .onClick(() => { this.previewUri = ''; })
       }
     }
     .width('100%').height('100%')
+    .backgroundColor($r('app.color.page_bg'))
+    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
   }
 }
