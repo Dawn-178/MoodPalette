@@ -2,15 +2,15 @@
   "string": [
     {
       "name": "module_desc",
-      "value": "module description"
+      "value": "心境调色盘主模块，提供心情记录、日历手账与情绪统计"
     },
     {
       "name": "EntryAbility_desc",
-      "value": "description"
+      "value": "记录每日心情的调色盘手账"
     },
     {
       "name": "EntryAbility_label",
-      "value": "label"
+      "value": "心境调色盘"
     },
     {
       "name": "read_image_reason",
