@@ -52,10 +52,8 @@ export class MoodService {
   }
 
   // 恢复备份：replace=true 先清空再全部写入；false 为合并，跳过已存在的重复记录
+  // 整个「清空 + 写入」放在同一个数据库事务里，任一步失败都会回滚，避免半截数据
   static async restoreRecords(records: MoodRecord[], replace: boolean): Promise<RestoreResult> {
-    if (replace) {
-      await MoodRepository.clearAllRecords();
-    }
     const keys: string[] = [];
     if (!replace) {
       const existing = await MoodRepository.queryAllRecords();
@@ -63,19 +61,34 @@ export class MoodService {
         keys.push(MoodService.recordKey(item));
       });
     }
+
+    const inTransaction = MoodRepository.beginTransaction();
     let added = 0;
     let skipped = 0;
-    for (let i = 0; i < records.length; i++) {
-      const item = records[i];
-      if (!replace && keys.indexOf(MoodService.recordKey(item)) >= 0) {
-        skipped += 1;
-        continue;
+    try {
+      if (replace) {
+        await MoodRepository.clearAllRecords();
       }
-      const fresh = new MoodRecord(0, item.dateStr, item.moodType, item.content,
-        item.imageUri, item.createTime);
-      await MoodRepository.addRecord(fresh);
-      keys.push(MoodService.recordKey(item));
-      added += 1;
+      for (let i = 0; i < records.length; i++) {
+        const item = records[i];
+        if (!replace && keys.indexOf(MoodService.recordKey(item)) >= 0) {
+          skipped += 1;
+          continue;
+        }
+        const fresh = new MoodRecord(0, item.dateStr, item.moodType, item.content,
+          item.imageUri, item.createTime);
+        await MoodRepository.addRecord(fresh);
+        keys.push(MoodService.recordKey(item));
+        added += 1;
+      }
+      if (inTransaction) {
+        MoodRepository.commitTransaction();
+      }
+    } catch (err) {
+      if (inTransaction) {
+        MoodRepository.rollbackTransaction();
+      }
+      throw new Error('恢复备份失败：' + JSON.stringify(err));
     }
     return new RestoreResult(added, skipped);
   }

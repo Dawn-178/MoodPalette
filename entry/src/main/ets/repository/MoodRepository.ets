@@ -32,6 +32,32 @@ export class MoodRepository {
     MoodRepository.store = store;
   }
 
+  // 开启事务；数据库未初始化时返回 false，调用方跳过事务控制
+  static beginTransaction(): boolean {
+    const store = MoodRepository.store;
+    if (store === null) {
+      return false;
+    }
+    store.beginTransaction();
+    return true;
+  }
+
+  static commitTransaction(): void {
+    const store = MoodRepository.store;
+    if (store === null) {
+      return;
+    }
+    store.commit();
+  }
+
+  static rollbackTransaction(): void {
+    const store = MoodRepository.store;
+    if (store === null) {
+      return;
+    }
+    store.rollBack();
+  }
+
   static async addRecord(record: MoodRecord): Promise<void> {
     const store = MoodRepository.store;
     if (store === null) {
@@ -133,7 +159,7 @@ export class MoodRepository {
     await store.delete(predicates);
   }
 
-  // 清空全部记录，用于「覆盖恢复」
+  // 清空全部记录，用于「覆盖恢复」；在事务中执行时随事务一起提交或回滚
   static async clearAllRecords(): Promise<void> {
     const store = MoodRepository.store;
     if (store === null) {
