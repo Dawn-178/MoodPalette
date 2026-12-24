@@ -40,7 +40,8 @@ struct StatMonthPage {
   @State allTime: AllTimeStats = new AllTimeStats();
   @State currentStreak: number = 0;
   @State longestStreak: number = 0;
-  @State dominantMood: string = '';
+  @State dominantMoods: string[] = [];     // 本月并列最高的全部情绪
+  @State dominantMood: string = '';        // 本月主要情绪（并列时取第一位，用于激励语）
   @State dominantPercent: number = 0;
   @State tipText: string = '';
 
@@ -124,16 +125,25 @@ struct StatMonthPage {
 
   private calcDominant(counts: number[], total: number): void {
     if (total <= 0) {
+      this.dominantMoods = [];
       this.dominantMood = '';
       this.dominantPercent = 0;
       this.tipText = '';
       return;
     }
-    const maxIdx = StatsUtil.indexOfMax(counts);
-    const mood = MOOD_KEYS[maxIdx];
-    this.dominantMood = mood;
-    this.dominantPercent = Math.round(counts[maxIdx] / total * 100);
-    this.tipText = this.getTip(mood);
+    // 并列最高的全部情绪都展示（与周趋势口径一致），激励语取并列第一位
+    const topMoods: string[] = StatsUtil.topMoodKeys(counts);
+    this.dominantMoods = topMoods;
+    if (topMoods.length === 0) {
+      this.dominantMood = '';
+      this.dominantPercent = 0;
+      this.tipText = '';
+      return;
+    }
+    const first = topMoods[0];
+    this.dominantMood = first;
+    this.dominantPercent = Math.round(counts[MOOD_KEYS.indexOf(first)] / total * 100);
+    this.tipText = this.getTip(first);
   }
 
   private getTip(mood: string): string {
@@ -153,6 +163,23 @@ struct StatMonthPage {
       default:
         return '';
     }
+  }
+
+  // 把多个情绪 key 拼成「😄开心/😴疲惫」形式
+  private moodJoin(moods: string[]): string {
+    const labels: string[] = [];
+    moods.forEach((m: string) => {
+      labels.push(getMoodLabel(m));
+    });
+    return labels.join('/');
+  }
+
+  private dominantText(): string {
+    return this.dominantMoods.length > 0 ? this.moodJoin(this.dominantMoods) : '-';
+  }
+
+  private allTimeDominantText(): string {
+    return this.allTime.topMoods.length > 0 ? this.moodJoin(this.allTime.topMoods) : '-';
   }
 
   private percent(index: number): number {
@@ -182,11 +209,7 @@ struct StatMonthPage {
     if (b.count <= 0 || b.topMoods.length === 0) {
       return '—';
     }
-    const labels: string[] = [];
-    b.topMoods.forEach((m: string) => {
-      labels.push(getMoodLabel(m));
-    });
-    return labels.join('/');
+    return this.moodJoin(b.topMoods);
   }
 
   private weekdayBarHeight(dayIdx: number): number {
@@ -256,13 +279,17 @@ struct StatMonthPage {
         if (this.totalRecords === 0) {
           Text('本月暂无手账记录').fontColor('#888888').margin(20)
         } else {
-          // 主要情绪 + 激励语
+          // 主要情绪 + 激励语：并列最高时全部列出，如「😄开心/😴疲惫」
           Column() {
             Text('本月主要情绪').fontSize(14).fontColor('#666666').width('100%')
             Row() {
-              Circle({ width: 14, height: 14 }).fill(getMoodColor(this.dominantMood))
-              Text(getMoodLabel(this.dominantMood))
-                .fontSize(22).fontWeight(FontWeight.Bold).margin({ left: 8 })
+              ForEach(this.dominantMoods, (m: string) => {
+                Circle({ width: 14, height: 14 }).fill(getMoodColor(m)).margin({ left: 2 })
+              }, (m: string) => m)
+              Text(this.dominantText())
+                .fontSize(this.dominantMoods.length > 1 ? 18 : 22)
+                .fontWeight(FontWeight.Bold).margin({ left: 8 })
+                .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
               Text(`占 ${this.dominantPercent}%`)
                 .fontSize(14).fontColor('#666666').margin({ left: 8 })
             }
@@ -486,11 +513,15 @@ struct StatMonthPage {
 
             Row() {
               Text('最常记录的情绪').fontSize(13).fontColor('#444444')
-              Circle({ width: 10, height: 10 })
-                .fill(getMoodColor(this.allTime.dominantMood)).margin({ left: 8 })
-              Text(`${getMoodLabel(this.allTime.dominantMood)}（占 ${this.allTime.dominantPercent}%）`)
-                .fontSize(13).fontColor('#333333').margin({ left: 4 })
+              Row() {
+                ForEach(this.allTime.topMoods, (m: string) => {
+                  Circle({ width: 10, height: 10 }).fill(getMoodColor(m)).margin({ left: 4 })
+                }, (m: string) => m)
+              }
+              Text(`${this.allTimeDominantText()}（占 ${this.allTime.dominantPercent}%）`)
+                .fontSize(13).fontColor('#333333').margin({ left: 6 })
                 .layoutWeight(1).textAlign(TextAlign.End)
+                .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
             }
             .width('100%')
           }

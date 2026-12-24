@@ -41,13 +41,15 @@ export class AllTimeStats {
   totalDays: number;
   dominantMood: string;
   dominantPercent: number;
+  topMoods: string[];   // 累计条数并列最高的全部情绪
 
   constructor(totalRecords: number = 0, totalDays: number = 0,
-    dominantMood: string = '', dominantPercent: number = 0) {
+    dominantMood: string = '', dominantPercent: number = 0, topMoods: string[] = []) {
     this.totalRecords = totalRecords;
     this.totalDays = totalDays;
     this.dominantMood = dominantMood;
     this.dominantPercent = dominantPercent;
+    this.topMoods = topMoods;
   }
 }
 
@@ -96,6 +98,26 @@ export class StatsUtil {
     return maxIdx;
   }
 
+  // 并列最高的全部情绪 key，按 MOOD_KEYS 顺序返回；所有计数都为 0 时返回空数组
+  static topMoodKeys(counts: number[]): string[] {
+    let max = 0;
+    counts.forEach((c: number) => {
+      if (c > max) {
+        max = c;
+      }
+    });
+    const keys: string[] = [];
+    if (max <= 0) {
+      return keys;
+    }
+    for (let i = 0; i < MOOD_KEYS.length; i++) {
+      if (counts[i] === max) {
+        keys.push(MOOD_KEYS[i]);
+      }
+    }
+    return keys;
+  }
+
   // 本月打卡率 = 有记录天数 / 应打卡天数（当月只算到今天）
   static calcCheckRate(activeDays: number, year: number, month: number): number {
     const today = new Date();
@@ -139,24 +161,8 @@ export class StatsUtil {
 
       // 统计该周各情绪条数，并找出所有并列最高的情绪
       const moodCounts = StatsUtil.countByMood(part);
-      const topMoods: string[] = [];
-      let dominant = '';
-      if (part.length > 0) {
-        let maxCount = 0;
-        moodCounts.forEach((c: number) => {
-          if (c > maxCount) {
-            maxCount = c;
-          }
-        });
-        for (let i = 0; i < MOOD_KEYS.length; i++) {
-          if (maxCount > 0 && moodCounts[i] === maxCount) {
-            topMoods.push(MOOD_KEYS[i]);
-          }
-        }
-        if (topMoods.length > 0) {
-          dominant = topMoods[0];
-        }
-      }
+      const topMoods: string[] = part.length > 0 ? StatsUtil.topMoodKeys(moodCounts) : [];
+      const dominant = topMoods.length > 0 ? topMoods[0] : '';
 
       buckets.push(new WeekBucket('第' + weekNo + '周', `${startDay}-${endDay}日`,
         part.length, dominant, topMoods, moodCounts));
@@ -203,12 +209,14 @@ export class StatsUtil {
   // 累计总览：全部历史记录
   static calcAllTime(list: MoodRecord[]): AllTimeStats {
     if (list.length === 0) {
-      return new AllTimeStats(0, 0, '', 0);
+      return new AllTimeStats(0, 0, '', 0, []);
     }
     const counts = StatsUtil.countByMood(list);
-    const idx = StatsUtil.indexOfMax(counts);
+    const topMoods = StatsUtil.topMoodKeys(counts);
+    const topIdx = topMoods.length > 0 ? MOOD_KEYS.indexOf(topMoods[0]) : 0;
     const days = StatsUtil.distinctDates(list).length;
-    const percent = Math.round(counts[idx] / list.length * 100);
-    return new AllTimeStats(list.length, days, MOOD_KEYS[idx], percent);
+    const percent = Math.round(counts[topIdx] / list.length * 100);
+    const dominant = topMoods.length > 0 ? topMoods[0] : '';
+    return new AllTimeStats(list.length, days, dominant, percent, topMoods);
   }
 }
