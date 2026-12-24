@@ -43,7 +43,7 @@ struct StatDetailPage {
     }
   }
 
-  // 每次回到本页都重新加载，编辑/补记后能看到最新内容
+  // 每次回到本页都重新加载，编辑/新增/补记后能看到最新内容
   onPageShow(): void {
     this.previewUri = '';
     this.loadData();
@@ -97,8 +97,8 @@ struct StatDetailPage {
     });
   }
 
-  // 补记：仅今天可操作，进入新增模式的编辑页
-  private goAddToday(): void {
+  // 新增/补记：进入新增模式的编辑页，日期取当前查看的那一天
+  private goAddRecord(): void {
     router.pushUrl({
       url: 'pages/EditMoodPage',
       params: new EditParams(this.selectDate)
@@ -117,11 +117,11 @@ struct StatDetailPage {
           }
           .width('92%').margin(10)
 
-          // 只有今天才显示补记按钮
-          if (this.isToday()) {
-            Button('＋ 补记今日手账')
+          // 任意日期都可新增：今天叫「新增」，往日叫「补记」
+          if (this.selectDate.length > 0) {
+            Button(this.isToday() ? '＋ 新增今日手账' : '＋ 补记当日手账')
               .width('92%').margin({ bottom: 8 })
-              .onClick(() => { this.goAddToday(); })
+              .onClick(() => { this.goAddRecord(); })
           }
 
           Text('当日记录')

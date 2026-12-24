@@ -67,6 +67,21 @@ struct EditMoodPage {
     }
   }
 
+  // 是否为今天：今天新增叫「新增」，往日新增叫「补记」
+  private isTodayDate(): boolean {
+    const today = new Date();
+    const m = today.getMonth() + 1;
+    const d = today.getDate();
+    return this.dateStr === `${today.getFullYear()}-${m < 10 ? '0' + m : m}-${d < 10 ? '0' + d : d}`;
+  }
+
+  private pageTitle(): string {
+    if (this.recordId > 0) {
+      return '编辑手账';
+    }
+    return this.isTodayDate() ? '记录今日心情' : '补记手账';
+  }
+
   // 统一更新图片列表并触发界面刷新
   private applyImageList(next: string[]): void {
     this.imageList = next;
@@ -138,8 +153,9 @@ struct EditMoodPage {
       this.content, joinImages(this.imageList), new Date().getTime());
     await MoodService.saveMoodRecord(record);
 
-    if (existing.length === 0) {
-      // 当天首次打卡，给出连续打卡奖励提示
+    const today = this.isTodayDate();
+    if (existing.length === 0 && today) {
+      // 今天首次打卡，给出连续打卡奖励提示
       const allRecords = await MoodService.getAllMoodRecords();
       const dates: string[] = [];
       allRecords.forEach((item: MoodRecord) => {
@@ -150,8 +166,10 @@ struct EditMoodPage {
       promptAction.showToast({
         message: `打卡成功！已连续 ${info.currentStreak} 天，解锁「${badge.emoji} ${badge.name}」`
       });
-    } else {
+    } else if (today) {
       promptAction.showToast({ message: '保存成功' });
+    } else {
+      promptAction.showToast({ message: '补记成功' });
     }
     router.back();
   }
@@ -161,7 +179,7 @@ struct EditMoodPage {
       Column() {
         Row() {
           Button('返回').onClick(() => { router.back(); })
-          Text(this.recordId > 0 ? '编辑手账' : '记录今日心情')
+          Text(this.pageTitle())
             .fontSize(22).fontWeight(FontWeight.Medium)
             .layoutWeight(1).textAlign(TextAlign.Center)
         }
