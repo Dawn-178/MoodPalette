@@ -84,9 +84,33 @@ struct StatDetailPage {
     this.dayRecords = copied;
   }
 
+  // 删除前二次确认：展示情绪与内容摘要，用户点「删除」才真正执行
+  private confirmDelete(item: MoodRecord): void {
+    const text = item.content.trim();
+    const summary = text.length === 0 ? '（无文字内容）'
+      : (text.length > 16 ? text.substring(0, 16) + '…' : text);
+    AlertDialog.show({
+      title: '删除手账',
+      message: `确定删除这条「${getMoodLabel(item.moodType)}」手账吗？\n内容：${summary}\n删除后无法恢复。`,
+      autoCancel: true,
+      primaryButton: {
+        value: '取消',
+        action: () => {
+        }
+      },
+      secondaryButton: {
+        value: '删除',
+        fontColor: '#E53935',
+        action: () => {
+          this.deleteItem(item.id);
+        }
+      }
+    });
+  }
+
   private async deleteItem(id: number): Promise<void> {
     await MoodService.removeRecord(id);
-    promptAction.showToast({ message: '删除成功' });
+    promptAction.showToast({ message: '已删除' });
     await this.loadData();
   }
 
@@ -162,7 +186,7 @@ struct StatDetailPage {
                     .onClick(() => { this.goEdit(item); })
                   Button('删除').fontSize(12)
                     .backgroundColor('#E57373')
-                    .onClick(() => { this.deleteItem(item.id); })
+                    .onClick(() => { this.confirmDelete(item); })
                 }
                 .width('100%').justifyContent(FlexAlign.Center).margin({ top: 8 })
               }
