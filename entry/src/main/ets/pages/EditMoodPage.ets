@@ -7,6 +7,7 @@ import {
 } from '../model/MoodEntity';
 import { PermissionUtil } from '../utils/PermissionUtil';
 import { StreakUtil } from '../utils/StreakUtil';
+import { ImageUtil } from '../utils/ImageUtil';
 
 const MAX_IMAGES: number = 3;
 
@@ -95,20 +96,35 @@ struct EditMoodPage {
       promptAction.showToast({ message: '相册权限被拒绝，无法选择图片' });
       return;
     }
+    // 沙箱图片不是相册 URI，不能作为预选项传给选择器；只预选本次新选的相册临时图
+    const localOnes: string[] = [];
+    const galleryOnes: string[] = [];
+    this.imageList.forEach((u: string) => {
+      if (ImageUtil.isLocalImage(context, u)) {
+        localOnes.push(u);
+      } else {
+        galleryOnes.push(u);
+      }
+    });
+    const remain = MAX_IMAGES - localOnes.length;
+    if (remain <= 0) {
+      promptAction.showToast({ message: `已有图片已达 ${MAX_IMAGES} 张上限，可先点 × 删除` });
+      return;
+    }
     try {
       const picker = new photoAccessHelper.PhotoViewPicker();
       const options = new photoAccessHelper.PhotoSelectOptions();
       options.MIMEType = photoAccessHelper.PhotoViewMIMETypes.IMAGE_TYPE;
-      // 最多可选总数固定为 MAX_IMAGES（已选图片占用名额）
-      options.maxSelectNumber = MAX_IMAGES;
-      // 将已存在的图片作为预选传入：相册中这些照片右上角圆框默认已勾选
-      if (this.imageList.length > 0) {
-        options.preselectedUris = this.imageList.slice();
+      // 剩余可选名额 = 3 - 已存在的沙箱图片数
+      options.maxSelectNumber = remain;
+      // 已存在的相册临时图作为预选传入：相册中这些照片右上角圆框默认已勾选
+      if (galleryOnes.length > 0) {
+        options.preselectedUris = galleryOnes.slice();
       }
       const result = await picker.select(options);
       if (result.photoUris !== undefined && result.photoUris.length > 0) {
-        // photoUris 为包含预选图片在内的最终选中列表：取消勾选的旧图会被移除
-        const next: string[] = [];
+        // 保留已有沙箱图片，再合并本次选择的相册图片
+        const next: string[] = localOnes.slice();
         result.photoUris.forEach((u: string) => {
           if (next.indexOf(u) < 0 && next.length < MAX_IMAGES) {
             next.push(u);
@@ -135,14 +151,20 @@ struct EditMoodPage {
       promptAction.showToast({ message: '写点内容或选张图片再保存吧' });
       return;
     }
-    await MoodService.initDatabase(getContext(this) as common.UIAbilityContext);
+    const context = getContext(this) as common.UIAbilityContext;
+    await MoodService.initDatabase(context);
+
+    // 把相册临时 URI 复制到应用沙箱，数据库只保存沙箱路径，避免授权失效后图片打不开
+    const saved = await ImageUtil.persistImages(context, this.imageList);
+    const imageField = joinImages(saved.uris);
+    const failTip = saved.failed > 0 ? `（${saved.failed} 张图片转存失败）` : '';
 
     // 编辑已有记录：只更新文字与图片，心情固定为原心情
     if (this.recordId > 0) {
       const record = new MoodRecord(this.recordId, this.dateStr, this.originalMood,
-        this.content, joinImages(this.imageList), 0);
+        this.content, imageField, 0);
       await MoodService.updateMoodRecord(record);
-      promptAction.showToast({ message: '修改成功' });
+      promptAction.showToast({ message: '修改成功' + failTip });
       router.back();
       return;
     }
@@ -150,7 +172,7 @@ struct EditMoodPage {
     // 新增：先看这一天是否已有记录，用于判断是不是“当天首次打卡”
     const existing = await MoodService.getDailyMood(this.dateStr);
     const record = new MoodRecord(0, this.dateStr, this.selectMood,
-      this.content, joinImages(this.imageList), new Date().getTime());
+      this.content, imageField, new Date().getTime());
     await MoodService.saveMoodRecord(record);
 
     const today = this.isTodayDate();
@@ -164,12 +186,12 @@ struct EditMoodPage {
       const info = StreakUtil.calc(dates);
       const badge = StreakUtil.getBadge(info.currentStreak);
       promptAction.showToast({
-        message: `打卡成功！已连续 ${info.currentStreak} 天，解锁「${badge.emoji} ${badge.name}」`
+        message: `打卡成功！已连续 ${info.currentStreak} 天，解锁「${badge.emoji} ${badge.name}」${failTip}`
       });
     } else if (today) {
-      promptAction.showToast({ message: '保存成功' });
+      promptAction.showToast({ message: '保存成功' + failTip });
     } else {
-      promptAction.showToast({ message: '补记成功' });
+      promptAction.showToast({ message: '补记成功' + failTip });
     }
     router.back();
   }
