@@ -4,7 +4,6 @@ import { MoodService } from '../service/MoodService';
 import { MoodRecord, MOOD_KEYS, getMoodColor } from '../model/MoodEntity';
 import { StreakUtil } from '../utils/StreakUtil';
 import { QuoteUtil } from '../utils/QuoteUtil';
-import { ThemeUtil } from '../utils/Theme';
 import { EmptyGuide } from '../components/EmptyGuide';
 
 const WEEK_TITLES: string[] = ['日', '一', '二', '三', '四', '五', '六'];
@@ -82,9 +81,8 @@ struct MoodCellBackground {
     this.ctx.clearRect(0, 0, w, h);
     const count = this.moods.length;
     if (count === 0) {
-      // Canvas 不能直接用 $r 资源，按当前深浅模式读取 track_bg 的颜色字符串
-      this.ctx.fillStyle = ThemeUtil.colorString(getContext(this), 'track_bg', '#F2F3F5');
-      this.ctx.fillRect(0, 0, w, h);
+      // 无情绪时不填充，保持透明：空格底色由外层 Stack 的 $r('app.color.track_bg') 提供，
+      // 这样深浅模式切换时背景会自动跟随，不会出现深色下浅底浅字看不清的问题
       return;
     }
     if (count === 1) {
@@ -456,7 +454,7 @@ struct CalendarPage {
         ForEach(this.cellList, (cell: CalendarCell) => {
           GridItem() {
             Stack() {
-              // 背景层：Canvas 按当天情绪种类绘制
+              // 背景层：Canvas 按当天情绪种类绘制；无情绪时透明，露出 Stack 的 track_bg 底色
               if (cell.day > 0) {
                 MoodCellBackground({ moods: this.getDayMoods(cell.dateStr) })
               }
@@ -472,6 +470,7 @@ struct CalendarPage {
               }
             }
             .width('100%').height(56)
+            .backgroundColor($r('app.color.track_bg'))
             .borderRadius(8)
             .clip(true)
             .border({
