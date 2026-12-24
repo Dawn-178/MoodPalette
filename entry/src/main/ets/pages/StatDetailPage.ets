@@ -73,15 +73,20 @@ struct StatDetailPage {
     if (this.selectDate.length === 0) {
       return;
     }
-    await MoodService.initDatabase(getContext(this) as common.UIAbilityContext);
-    // 重新构造数组，配合 ForEach key 变化触发整块重绘
-    const list = await MoodService.getDailyMood(this.selectDate);
-    const copied: MoodRecord[] = [];
-    list.forEach((item: MoodRecord) => {
-      copied.push(new MoodRecord(item.id, item.dateStr, item.moodType,
-        item.content, item.imageUri, item.createTime));
-    });
-    this.dayRecords = copied;
+    try {
+      await MoodService.initDatabase(getContext(this) as common.UIAbilityContext);
+      // 重新构造数组，配合 ForEach key 变化触发整块重绘
+      const list = await MoodService.getDailyMood(this.selectDate);
+      const copied: MoodRecord[] = [];
+      list.forEach((item: MoodRecord) => {
+        copied.push(new MoodRecord(item.id, item.dateStr, item.moodType,
+          item.content, item.imageUri, item.createTime));
+      });
+      this.dayRecords = copied;
+    } catch (err) {
+      console.error('loadData failed: ' + JSON.stringify(err));
+      promptAction.showToast({ message: '加载当日手账失败' });
+    }
   }
 
   // 删除前二次确认：展示情绪与内容摘要，用户点「删除」才真正执行
@@ -109,8 +114,13 @@ struct StatDetailPage {
   }
 
   private async deleteItem(id: number): Promise<void> {
-    await MoodService.removeRecord(id);
-    promptAction.showToast({ message: '已删除' });
+    try {
+      await MoodService.removeRecord(id);
+      promptAction.showToast({ message: '已删除' });
+    } catch (err) {
+      console.error('deleteItem failed: ' + JSON.stringify(err));
+      promptAction.showToast({ message: '删除失败，请重试' });
+    }
     await this.loadData();
   }
 

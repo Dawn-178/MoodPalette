@@ -38,6 +38,7 @@ struct EditMoodPage {
   @State content: string = '';
   @State imageList: string[] = [];        // 已选图片，最多 MAX_IMAGES 张
   @State imageTick: number = 0;           // 图片列表每次变化自增，用于强制刷新缩略图
+  @State saving: boolean = false;         // 保存进行中，防止重复点击
 
   aboutToAppear(): void {
     const raw = router.getParams() as EditParams;
@@ -147,53 +148,66 @@ struct EditMoodPage {
   }
 
   private async saveRecord(): Promise<void> {
+    if (this.saving) {
+      return;
+    }
     if (this.content.trim().length === 0 && this.imageList.length === 0) {
       promptAction.showToast({ message: '写点内容或选张图片再保存吧' });
       return;
     }
-    const context = getContext(this) as common.UIAbilityContext;
-    await MoodService.initDatabase(context);
+    this.saving = true;
+    const isEdit = this.recordId > 0;
+    try {
+      const context = getContext(this) as common.UIAbilityContext;
+      await MoodService.initDatabase(context);
 
-    // 把相册临时 URI 复制到应用沙箱，数据库只保存沙箱路径，避免授权失效后图片打不开
-    const saved = await ImageUtil.persistImages(context, this.imageList);
-    const imageField = joinImages(saved.uris);
-    const failTip = saved.failed > 0 ? `（${saved.failed} 张图片转存失败）` : '';
+      // 把相册临时 URI 复制到应用沙箱，数据库只保存沙箱路径，避免授权失效后图片打不开
+      const saved = await ImageUtil.persistImages(context, this.imageList);
+      const imageField = joinImages(saved.uris);
+      const failTip = saved.failed > 0 ? `（${saved.failed} 张图片转存失败）` : '';
 
-    // 编辑已有记录：只更新文字与图片，心情固定为原心情
-    if (this.recordId > 0) {
-      const record = new MoodRecord(this.recordId, this.dateStr, this.originalMood,
-        this.content, imageField, 0);
-      await MoodService.updateMoodRecord(record);
-      promptAction.showToast({ message: '修改成功' + failTip });
+      // 编辑已有记录：只更新文字与图片，心情固定为原心情
+      if (isEdit) {
+        const record = new MoodRecord(this.recordId, this.dateStr, this.originalMood,
+          this.content, imageField, 0);
+        await MoodService.updateMoodRecord(record);
+        promptAction.showToast({ message: '修改成功' + failTip });
+        router.back();
+        return;
+      }
+
+      // 新增：先看这一天是否已有记录，用于判断是不是“当天首次打卡”
+      const existing = await MoodService.getDailyMood(this.dateStr);
+      const record = new MoodRecord(0, this.dateStr, this.selectMood,
+        this.content, imageField, new Date().getTime());
+      await MoodService.saveMoodRecord(record);
+
+      // 到这里记录已写入成功；连续打卡统计只影响提示文案，失败不能算成保存失败
+      const today = this.isTodayDate();
+      let doneMsg = today ? '保存成功' : '补记成功';
+      if (existing.length === 0 && today) {
+        try {
+          const allRecords = await MoodService.getAllMoodRecords();
+          const dates: string[] = [];
+          allRecords.forEach((item: MoodRecord) => {
+            dates.push(item.dateStr);
+          });
+          const info = StreakUtil.calc(dates);
+          const badge = StreakUtil.getBadge(info.currentStreak);
+          doneMsg = `打卡成功！已连续 ${info.currentStreak} 天，解锁「${badge.emoji} ${badge.name}」`;
+        } catch (streakErr) {
+          console.error('calc streak failed: ' + JSON.stringify(streakErr));
+          doneMsg = '打卡成功！';
+        }
+      }
+      promptAction.showToast({ message: doneMsg + failTip });
       router.back();
-      return;
+    } catch (err) {
+      console.error('saveRecord failed: ' + JSON.stringify(err));
+      promptAction.showToast({ message: isEdit ? '修改失败，请重试' : '保存失败，请重试' });
+    } finally {
+      this.saving = false;
     }
-
-    // 新增：先看这一天是否已有记录，用于判断是不是“当天首次打卡”
-    const existing = await MoodService.getDailyMood(this.dateStr);
-    const record = new MoodRecord(0, this.dateStr, this.selectMood,
-      this.content, imageField, new Date().getTime());
-    await MoodService.saveMoodRecord(record);
-
-    const today = this.isTodayDate();
-    if (existing.length === 0 && today) {
-      // 今天首次打卡，给出连续打卡奖励提示
-      const allRecords = await MoodService.getAllMoodRecords();
-      const dates: string[] = [];
-      allRecords.forEach((item: MoodRecord) => {
-        dates.push(item.dateStr);
-      });
-      const info = StreakUtil.calc(dates);
-      const badge = StreakUtil.getBadge(info.currentStreak);
-      promptAction.showToast({
-        message: `打卡成功！已连续 ${info.currentStreak} 天，解锁「${badge.emoji} ${badge.name}」${failTip}`
-      });
-    } else if (today) {
-      promptAction.showToast({ message: '保存成功' + failTip });
-    } else {
-      promptAction.showToast({ message: '补记成功' + failTip });
-    }
-    router.back();
   }
 
   build() {
@@ -275,6 +289,7 @@ struct EditMoodPage {
 
         Button(this.recordId > 0 ? '保存修改' : '保存手账')
           .width('80%').margin(20)
+          .enabled(!this.saving)
           .onClick(() => { this.saveRecord(); })
       }
       .width('100%').padding({ bottom: 20 })

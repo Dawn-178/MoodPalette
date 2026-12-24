@@ -21,9 +21,17 @@ export class MoodRepository {
 
   static initDB(context: common.UIAbilityContext): Promise<void> {
     if (MoodRepository.initPromise === null) {
-      MoodRepository.initPromise = MoodRepository.doInit(context);
+      const p: Promise<void> = MoodRepository.doInit(context);
+      MoodRepository.initPromise = p;
+      // 初始化失败时清空缓存，下一次调用可以重试
+      p.catch((err: Error) => {
+        console.error('initDB failed: ' + JSON.stringify(err));
+        if (MoodRepository.initPromise === p) {
+          MoodRepository.initPromise = null;
+        }
+      });
     }
-    return MoodRepository.initPromise;
+    return MoodRepository.initPromise as Promise<void>;
   }
 
   private static async doInit(context: common.UIAbilityContext): Promise<void> {
@@ -32,11 +40,30 @@ export class MoodRepository {
     MoodRepository.store = store;
   }
 
-  static async addRecord(record: MoodRecord): Promise<void> {
+  // 取数据库实例：未初始化直接抛错，避免写操作静默失败
+  private static getStore(): relationalStore.RdbStore {
     const store = MoodRepository.store;
     if (store === null) {
-      return;
+      throw new Error('数据库尚未初始化');
     }
+    return store;
+  }
+
+  // 开启事务；未初始化时抛错
+  static beginTransaction(): void {
+    MoodRepository.getStore().beginTransaction();
+  }
+
+  static commitTransaction(): void {
+    MoodRepository.getStore().commit();
+  }
+
+  static rollbackTransaction(): void {
+    MoodRepository.getStore().rollBack();
+  }
+
+  static async addRecord(record: MoodRecord): Promise<void> {
+    const store = MoodRepository.getStore();
     const sql = 'INSERT INTO MoodRecord (dateStr, moodType, content, imageUri, createTime) VALUES (?, ?, ?, ?, ?)';
     const args: Array<relationalStore.ValueType> = [
       record.dateStr,
@@ -49,10 +76,7 @@ export class MoodRepository {
   }
 
   static async updateRecord(record: MoodRecord): Promise<void> {
-    const store = MoodRepository.store;
-    if (store === null) {
-      return;
-    }
+    const store = MoodRepository.getStore();
     const sql = 'UPDATE MoodRecord SET moodType = ?, content = ?, imageUri = ? WHERE id = ?';
     const args: Array<relationalStore.ValueType> = [
       record.moodType,
@@ -124,21 +148,15 @@ export class MoodRepository {
   }
 
   static async deleteRecord(id: number): Promise<void> {
-    const store = MoodRepository.store;
-    if (store === null) {
-      return;
-    }
+    const store = MoodRepository.getStore();
     const predicates = new relationalStore.RdbPredicates('MoodRecord');
     predicates.equalTo('id', id);
     await store.delete(predicates);
   }
 
-  // 清空全部记录，用于「覆盖恢复」
+  // 清空全部记录，用于「覆盖恢复」；在事务中执行时随事务一起提交或回滚
   static async clearAllRecords(): Promise<void> {
-    const store = MoodRepository.store;
-    if (store === null) {
-      return;
-    }
+    const store = MoodRepository.getStore();
     await store.executeSql('DELETE FROM MoodRecord');
   }
 }
