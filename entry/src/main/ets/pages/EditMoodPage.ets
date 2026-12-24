@@ -39,6 +39,7 @@ struct EditMoodPage {
   @State imageList: string[] = [];        // 已选图片，最多 MAX_IMAGES 张
   @State imageTick: number = 0;           // 图片列表每次变化自增，用于强制刷新缩略图
   @State saving: boolean = false;         // 保存进行中，防止重复点击
+  @State deleting: boolean = false;       // 删除进行中，防止重复点击
 
   aboutToAppear(): void {
     const raw = router.getParams() as EditParams;
@@ -147,8 +148,54 @@ struct EditMoodPage {
     this.applyImageList(next);
   }
 
+  // 删除前二次确认：展示情绪与当前内容摘要，用户点「删除」才真正执行
+  private confirmDelete(): void {
+    if (this.recordId <= 0 || this.deleting || this.saving) {
+      return;
+    }
+    const text = this.content.trim();
+    const summary = text.length === 0 ? '（无文字内容）'
+      : (text.length > 16 ? text.substring(0, 16) + '…' : text);
+    AlertDialog.show({
+      title: '删除手账',
+      message: `确定删除这条「${getMoodLabel(this.originalMood)}」手账吗？\n内容：${summary}\n删除后无法恢复。`,
+      autoCancel: true,
+      primaryButton: {
+        value: '取消',
+        action: () => {
+        }
+      },
+      secondaryButton: {
+        value: '删除',
+        fontColor: '#E53935',
+        action: () => {
+          this.deleteRecord();
+        }
+      }
+    });
+  }
+
+  private async deleteRecord(): Promise<void> {
+    if (this.deleting || this.saving || this.recordId <= 0) {
+      return;
+    }
+    this.deleting = true;
+    try {
+      const context = getContext(this) as common.UIAbilityContext;
+      await MoodService.initDatabase(context);
+      await MoodService.removeRecord(this.recordId);
+      promptAction.showToast({ message: '已删除' });
+      router.back();
+    } catch (err) {
+      console.error('deleteRecord failed: ' + JSON.stringify(err));
+      promptAction.showToast({ message: '删除失败，请重试' });
+    } finally {
+      this.deleting = false;
+    }
+  }
+
   private async saveRecord(): Promise<void> {
-    if (this.saving) {
+    if (this.saving || this.deleting) {
       return;
     }
     if (this.content.trim().length === 0 && this.imageList.length === 0) {
@@ -214,10 +261,28 @@ struct EditMoodPage {
     Scroll() {
       Column() {
         Row() {
-          Button('返回').onClick(() => { router.back(); })
+          // 左侧固定宽度占位，保证中间标题始终居中
+          Row() {
+            Button('返回').onClick(() => { router.back(); })
+          }
+          .width(76).justifyContent(FlexAlign.Start)
+
           Text(this.pageTitle())
             .fontSize(22).fontWeight(FontWeight.Medium)
             .layoutWeight(1).textAlign(TextAlign.Center)
+
+          // 右侧：仅编辑已有手账时显示「删除」，新增/补记的新手写页不显示
+          Row() {
+            if (this.recordId > 0) {
+              Button('删除')
+                .fontSize(14).height(32)
+                .backgroundColor('#FDECEC')
+                .fontColor('#E53935')
+                .enabled(!this.saving && !this.deleting)
+                .onClick(() => { this.confirmDelete(); })
+            }
+          }
+          .width(76).justifyContent(FlexAlign.End)
         }
         .width('92%').margin(12)
 
@@ -289,7 +354,7 @@ struct EditMoodPage {
 
         Button(this.recordId > 0 ? '保存修改' : '保存手账')
           .width('80%').margin(20)
-          .enabled(!this.saving)
+          .enabled(!this.saving && !this.deleting)
           .onClick(() => { this.saveRecord(); })
       }
       .width('100%').padding({ bottom: 20 })
