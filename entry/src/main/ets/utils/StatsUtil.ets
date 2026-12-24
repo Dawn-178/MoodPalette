@@ -4,13 +4,18 @@ export class WeekBucket {
   label: string;      // 第1周
   rangeText: string;  // 1-7日
   count: number;      // 该周手账条数
-  dominant: string;   // 该周主要情绪，无记录为 ''
+  dominant: string;   // 该周主要情绪（并列时取 MOOD_KEYS 中靠前的），无记录为 ''
+  topMoods: string[]; // 该周条数并列最高的全部情绪，无记录为空
+  counts: number[];   // 该周 6 种情绪各自条数，顺序同 MOOD_KEYS
 
-  constructor(label: string, rangeText: string, count: number, dominant: string) {
+  constructor(label: string, rangeText: string, count: number, dominant: string,
+    topMoods: string[] = [], counts: number[] = [0, 0, 0, 0, 0, 0]) {
     this.label = label;
     this.rangeText = rangeText;
     this.count = count;
     this.dominant = dominant;
+    this.topMoods = topMoods;
+    this.counts = counts;
   }
 }
 
@@ -131,11 +136,30 @@ export class StatsUtil {
           part.push(item);
         }
       });
+
+      // 统计该周各情绪条数，并找出所有并列最高的情绪
+      const moodCounts = StatsUtil.countByMood(part);
+      const topMoods: string[] = [];
       let dominant = '';
       if (part.length > 0) {
-        dominant = MOOD_KEYS[StatsUtil.indexOfMax(StatsUtil.countByMood(part))];
+        let maxCount = 0;
+        moodCounts.forEach((c: number) => {
+          if (c > maxCount) {
+            maxCount = c;
+          }
+        });
+        for (let i = 0; i < MOOD_KEYS.length; i++) {
+          if (maxCount > 0 && moodCounts[i] === maxCount) {
+            topMoods.push(MOOD_KEYS[i]);
+          }
+        }
+        if (topMoods.length > 0) {
+          dominant = topMoods[0];
+        }
       }
-      buckets.push(new WeekBucket('第' + weekNo + '周', `${startDay}-${endDay}日`, part.length, dominant));
+
+      buckets.push(new WeekBucket('第' + weekNo + '周', `${startDay}-${endDay}日`,
+        part.length, dominant, topMoods, moodCounts));
       startDay = endDay + 1;
       weekNo += 1;
     }

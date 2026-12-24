@@ -169,6 +169,26 @@ struct StatMonthPage {
     return Math.round(count / this.maxWeekCount * 100);
   }
 
+  // 周色条里某情绪段的宽度百分比
+  private weekMoodWidth(b: WeekBucket, index: number): string {
+    if (b.count <= 0 || b.counts[index] <= 0) {
+      return '0%';
+    }
+    return (b.counts[index] / b.count * 100).toFixed(1) + '%';
+  }
+
+  // 该周最高情绪文案：并列时用「/」全部列出，不再只显示排在最前的开心
+  private weekDominantText(b: WeekBucket): string {
+    if (b.count <= 0 || b.topMoods.length === 0) {
+      return '—';
+    }
+    const labels: string[] = [];
+    b.topMoods.forEach((m: string) => {
+      labels.push(getMoodLabel(m));
+    });
+    return labels.join('/');
+  }
+
   private weekdayBarHeight(dayIdx: number): number {
     const c = this.weekdayCounts[dayIdx];
     if (this.maxWeekdayCount <= 0 || c <= 0) {
@@ -176,26 +196,6 @@ struct StatMonthPage {
     }
     const h = Math.round(c / this.maxWeekdayCount * 62);
     return h < 4 ? 4 : h;
-  }
-
-  @Builder
-  statCell(value: string, label: string, color: string) {
-    Column() {
-      Text(value)
-        .fontSize(18).fontWeight(FontWeight.Bold).fontColor(color).maxLines(1)
-      Text(label)
-        .fontSize(11).fontColor('#666666').margin({ top: 4 }).maxLines(1)
-    }
-    .layoutWeight(1)
-  }
-
-  @Builder
-  miniStat(value: string, label: string) {
-    Column() {
-      Text(value).fontSize(16).fontWeight(FontWeight.Bold).fontColor('#333333')
-      Text(label).fontSize(11).fontColor('#888888').margin({ top: 2 })
-    }
-    .layoutWeight(1)
   }
 
   build() {
@@ -210,15 +210,45 @@ struct StatMonthPage {
         }
         .width('92%').margin({ top: 10, bottom: 12 })
 
-        // 概览四格
+        // 概览四格：直接绑定 @State，避免 @Builder 按值传参导致初始 0 不刷新
         Row() {
-          this.statCell(`${this.totalRecords}`, '条手账', '#1E88E5')
+          Column() {
+            Text(`${this.totalRecords}`)
+              .fontSize(18).fontWeight(FontWeight.Bold).fontColor('#1E88E5').maxLines(1)
+            Text('条手账')
+              .fontSize(11).fontColor('#666666').margin({ top: 4 }).maxLines(1)
+          }
+          .layoutWeight(1)
+
           Divider().vertical(true).height(34).color('#E0E0E0')
-          this.statCell(`${this.totalDays}`, '天有记录', '#43A047')
+
+          Column() {
+            Text(`${this.totalDays}`)
+              .fontSize(18).fontWeight(FontWeight.Bold).fontColor('#43A047').maxLines(1)
+            Text('天有记录')
+              .fontSize(11).fontColor('#666666').margin({ top: 4 }).maxLines(1)
+          }
+          .layoutWeight(1)
+
           Divider().vertical(true).height(34).color('#E0E0E0')
-          this.statCell(`${this.checkRate}%`, '本月打卡率', '#FB8C00')
+
+          Column() {
+            Text(`${this.checkRate}%`)
+              .fontSize(18).fontWeight(FontWeight.Bold).fontColor('#FB8C00').maxLines(1)
+            Text('本月打卡率')
+              .fontSize(11).fontColor('#666666').margin({ top: 4 }).maxLines(1)
+          }
+          .layoutWeight(1)
+
           Divider().vertical(true).height(34).color('#E0E0E0')
-          this.statCell(this.avgPerDay, '条/记录日', '#8E24AA')
+
+          Column() {
+            Text(this.avgPerDay)
+              .fontSize(18).fontWeight(FontWeight.Bold).fontColor('#8E24AA').maxLines(1)
+            Text('条/记录日')
+              .fontSize(11).fontColor('#666666').margin({ top: 4 }).maxLines(1)
+          }
+          .layoutWeight(1)
         }
         .width('92%').padding({ top: 14, bottom: 14 }).borderRadius(12)
         .backgroundColor('#F7F9FC').margin({ bottom: 14 })
@@ -344,27 +374,37 @@ struct StatMonthPage {
 
           // 按周趋势
           Column() {
-            Text('按周趋势（每周手账条数 · 颜色为该周主要情绪）')
-              .fontSize(13).fontColor('#666666').width('100%')
+            Text('按周趋势（每 7 天一周 · 色条为该周情绪构成，右侧为该周最高情绪）')
+              .fontSize(13).fontColor('#666666').width('100%').lineHeight(18)
 
             ForEach(this.weekBuckets, (b: WeekBucket) => {
               Row() {
                 Text(`${b.label}`).fontSize(12).fontColor('#666666').width(42)
+
+                // 色条：按该周各情绪条数占比分段着色，无记录时为灰底
                 Row() {
-                  Row() {}
-                  .width(`${this.weekPercent(b.count)}%`)
-                  .height(8).borderRadius(4)
-                  .backgroundColor(b.dominant === '' ? '#E0E0E0' : getMoodColor(b.dominant))
+                  ForEach(MOOD_KEYS, (key: string, index: number) => {
+                    if (b.counts[index] > 0) {
+                      Row() {}
+                      .width(this.weekMoodWidth(b, index))
+                      .height(8)
+                      .backgroundColor(getMoodColor(key))
+                    }
+                  }, (key: string, index: number) =>
+                  key + '|' + b.counts[index] + '|' + b.count)
                 }
                 .layoutWeight(1).height(8).borderRadius(4).backgroundColor('#F0F1F3')
+                .clip(true)
 
                 Text(`${b.count}条`).fontSize(12).fontColor('#666666')
                   .width(34).textAlign(TextAlign.End)
-                Text(b.dominant === '' ? '—' : getMoodLabel(b.dominant))
-                  .fontSize(11).fontColor('#888888').width(56).textAlign(TextAlign.End)
+                Text(this.weekDominantText(b))
+                  .fontSize(11).fontColor('#888888').width(92).textAlign(TextAlign.End)
+                  .maxLines(1)
               }
               .width('100%').margin({ top: 10 })
-            }, (b: WeekBucket) => b.label + '|' + b.count + '|' + b.dominant)
+            }, (b: WeekBucket) =>
+            b.label + '|' + b.count + '|' + b.counts.join(',') + '|' + b.topMoods.join(','))
           }
           .width('92%').padding(14).borderRadius(12)
           .backgroundColor('#FFFFFF')
@@ -403,15 +443,42 @@ struct StatMonthPage {
           .margin({ bottom: 14 })
         }
 
-        // 累计总览（历史全部记录）
+        // 累计总览（历史全部记录）：同样直接绑定状态，避免 @Builder 缓存旧值
         if (this.allTime.totalRecords > 0) {
           Column() {
             Text('累计总览（全部历史记录）').fontSize(14).fontColor('#666666').width('100%')
             Row() {
-              this.miniStat(`${this.allTime.totalDays}`, '累计天数')
-              this.miniStat(`${this.allTime.totalRecords}`, '累计手账')
-              this.miniStat(`${this.currentStreak}`, '当前连续')
-              this.miniStat(`${this.longestStreak}`, '最长连续')
+              Column() {
+                Text(`${this.allTime.totalDays}`)
+                  .fontSize(16).fontWeight(FontWeight.Bold).fontColor('#333333')
+                Text('累计天数')
+                  .fontSize(11).fontColor('#888888').margin({ top: 2 })
+              }
+              .layoutWeight(1)
+
+              Column() {
+                Text(`${this.allTime.totalRecords}`)
+                  .fontSize(16).fontWeight(FontWeight.Bold).fontColor('#333333')
+                Text('累计手账')
+                  .fontSize(11).fontColor('#888888').margin({ top: 2 })
+              }
+              .layoutWeight(1)
+
+              Column() {
+                Text(`${this.currentStreak}`)
+                  .fontSize(16).fontWeight(FontWeight.Bold).fontColor('#333333')
+                Text('当前连续')
+                  .fontSize(11).fontColor('#888888').margin({ top: 2 })
+              }
+              .layoutWeight(1)
+
+              Column() {
+                Text(`${this.longestStreak}`)
+                  .fontSize(16).fontWeight(FontWeight.Bold).fontColor('#333333')
+                Text('最长连续')
+                  .fontSize(11).fontColor('#888888').margin({ top: 2 })
+              }
+              .layoutWeight(1)
             }
             .width('100%').margin({ top: 12 })
 
