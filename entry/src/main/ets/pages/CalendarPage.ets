@@ -4,6 +4,7 @@ import { MoodService } from '../service/MoodService';
 import { MoodRecord, MOOD_KEYS, getMoodLabel, getMoodColor } from '../model/MoodEntity';
 import { StreakUtil } from '../utils/StreakUtil';
 import { QuoteUtil } from '../utils/QuoteUtil';
+import { QuoteService, QuoteItem } from '../utils/QuoteService';
 import { EmptyGuide } from '../components/EmptyGuide';
 
 const WEEK_TITLES: string[] = ['日', '一', '二', '三', '四', '五', '六'];
@@ -183,11 +184,28 @@ struct CalendarPage {
   @State badgeName: string = '等待第一次打卡';
   @State nextTip: string = '';
   @State quoteText: string = QuoteUtil.getDailyQuote(StreakUtil.formatDate(new Date()));
+  @State quoteSource: string = '';        // 远程语录出处，本地语录为空
+  private quoteManual: boolean = false;   // 用户在本页点过「换一句」后，不再被远程结果覆盖
 
   onPageShow(): void {
-    // 每次进入页面先取当天那一句，再刷新日历数据
-    this.quoteText = QuoteUtil.getDailyQuote(this.todayStr());
+    // 先展示本地那句保证秒开，再异步尝试远程每日一句，最后刷新日历数据
+    const today = this.todayStr();
+    this.quoteManual = false;
+    this.quoteText = QuoteUtil.getDailyQuote(today);
+    this.quoteSource = '';
+    this.loadRemoteQuote();
     this.refreshMonth();
+  }
+
+  private async loadRemoteQuote(): Promise<void> {
+    const dateStr = this.todayStr();
+    const item: QuoteItem = await QuoteService.getDaily(dateStr);
+    // 请求返回时用户可能已手动换句或跨天，此时不再覆盖当前展示
+    if (this.quoteManual || dateStr !== this.todayStr()) {
+      return;
+    }
+    this.quoteText = item.text;
+    this.quoteSource = item.from.length > 0 ? '—— ' + item.from : '';
   }
 
   private pad(n: number): string {
@@ -204,6 +222,8 @@ struct CalendarPage {
   }
 
   private changeQuote(): void {
+    this.quoteManual = true;
+    this.quoteSource = '';
     if (QuoteUtil.count() <= 1) {
       this.quoteText = QuoteUtil.getRandomQuote();
       return;
@@ -445,7 +465,7 @@ struct CalendarPage {
         .margin({ bottom: 8 })
       }
 
-      // 每日一句卡片
+      // 每日一句卡片：远程语录带出处，本地语录不显示出处
       Column() {
         Row() {
           Text('🍀 每日一句')
@@ -461,6 +481,12 @@ struct CalendarPage {
         Text(this.quoteText)
           .fontSize(14).fontColor($r('app.color.quote_text')).lineHeight(21)
           .width('100%').margin({ top: 6 })
+
+        if (this.quoteSource.length > 0) {
+          Text(this.quoteSource)
+            .fontSize(12).fontColor($r('app.color.quote_accent'))
+            .width('100%').textAlign(TextAlign.End).margin({ top: 4 })
+        }
       }
       .width('92%').padding(10).borderRadius(12)
       .backgroundColor($r('app.color.quote_bg'))
