@@ -78,9 +78,26 @@ struct EditMoodPage {
     return this.dateStr === `${today.getFullYear()}-${m < 10 ? '0' + m : m}-${d < 10 ? '0' + d : d}`;
   }
 
+  // 是否晚于今天（YYYY-MM-DD 可直接按字典序比较）：未来的日子不能新增手账
+  private isFutureDate(): boolean {
+    const today = new Date();
+    const m = today.getMonth() + 1;
+    const d = today.getDate();
+    const todayStr = `${today.getFullYear()}-${m < 10 ? '0' + m : m}-${d < 10 ? '0' + d : d}`;
+    return this.dateStr.length > 0 && this.dateStr > todayStr;
+  }
+
+  // 新增模式且日期在未来：整页禁止保存（编辑未来日期的既有记录不受影响）
+  private futureBlocked(): boolean {
+    return this.recordId <= 0 && this.isFutureDate();
+  }
+
   private pageTitle(): string {
     if (this.recordId > 0) {
       return '编辑手账';
+    }
+    if (this.isFutureDate()) {
+      return '记录心情';
     }
     return this.isTodayDate() ? '记录今日心情' : '补记手账';
   }
@@ -211,6 +228,11 @@ struct EditMoodPage {
     if (this.saving || this.deleting) {
       return;
     }
+    // 兜底校验：无论从哪里进入，未来的日子都不允许新增手账
+    if (this.futureBlocked()) {
+      promptAction.showToast({ message: '这一天还没到，暂时不能记手账' });
+      return;
+    }
     if (this.content.trim().length === 0 && this.imageList.length === 0) {
       promptAction.showToast({ message: '写点内容或选张图片再保存吧' });
       return;
@@ -302,6 +324,15 @@ struct EditMoodPage {
         Text(`日期：${this.dateStr}`)
           .fontSize(14).fontColor($r('app.color.text_tertiary')).width('92%')
 
+        if (this.futureBlocked()) {
+          Row() {
+            Text('🔒 这一天还没到，等那天到了再来记录吧')
+              .fontSize(13).fontColor($r('app.color.orange_accent'))
+          }
+          .width('92%').justifyContent(FlexAlign.Center).padding(10).margin({ top: 8 })
+          .backgroundColor($r('app.color.surface_soft')).borderRadius(8)
+        }
+
         if (this.recordId > 0) {
           // 编辑模式：心情只读展示，不可更改
           Text('心情（编辑时不可修改）')
@@ -385,7 +416,7 @@ struct EditMoodPage {
 
         Button(this.recordId > 0 ? '保存修改' : '保存手账')
           .width('80%').margin(20)
-          .enabled(!this.saving && !this.deleting)
+          .enabled(!this.saving && !this.deleting && !this.futureBlocked())
           .onClick(() => { this.saveRecord(); })
       }
       .width('100%').padding({ bottom: 20 })

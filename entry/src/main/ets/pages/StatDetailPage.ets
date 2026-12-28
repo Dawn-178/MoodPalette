@@ -69,6 +69,11 @@ struct StatDetailPage {
     return this.selectDate === this.todayStr();
   }
 
+  // 晚于今天：未来的日子不能新增手账（YYYY-MM-DD 可直接按字典序比较）
+  private isFuture(): boolean {
+    return this.selectDate.length > 0 && this.selectDate > this.todayStr();
+  }
+
   private async loadData(): Promise<void> {
     if (this.selectDate.length === 0) {
       return;
@@ -133,6 +138,11 @@ struct StatDetailPage {
 
   // 新增/补记：进入新增模式的编辑页，日期取当前查看的那一天
   private goAddRecord(): void {
+    // 未来的日子先拦截，不给进入新增页
+    if (this.isFuture()) {
+      promptAction.showToast({ message: '这一天还没到，暂时不能记手账' });
+      return;
+    }
     router.pushUrl({
       url: 'pages/EditMoodPage',
       params: new EditParams(this.selectDate)
@@ -151,11 +161,21 @@ struct StatDetailPage {
           }
           .width('92%').margin(10)
 
-          // 任意日期都可新增：今天叫「新增」，往日叫「补记」
+          // 今天叫「新增」，往日叫「补记」，未来的日子不可添加
           if (this.selectDate.length > 0) {
-            Button(this.isToday() ? '＋ 新增今日手账' : '＋ 补记当日手账')
-              .width('92%').margin({ bottom: 8 })
-              .onClick(() => { this.goAddRecord(); })
+            if (this.isFuture()) {
+              Row() {
+                Text('🔒 这一天还没到，暂时不能记手账')
+                  .fontSize(13).fontColor($r('app.color.text_tertiary'))
+              }
+              .width('92%').justifyContent(FlexAlign.Center).padding(10)
+              .backgroundColor($r('app.color.surface_soft'))
+              .borderRadius(8).margin({ bottom: 8 })
+            } else {
+              Button(this.isToday() ? '＋ 新增今日手账' : '＋ 补记当日手账')
+                .width('92%').margin({ bottom: 8 })
+                .onClick(() => { this.goAddRecord(); })
+            }
           }
 
           Text('当日记录')

@@ -1,4 +1,4 @@
-import { router } from '@kit.ArkUI';
+import { promptAction, router } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
 import { MoodService } from '../service/MoodService';
 import { MoodRecord, MOOD_KEYS, getMoodLabel, getMoodColor } from '../model/MoodEntity';
@@ -37,12 +37,15 @@ class CalendarCell {
   dateStr: string;
   isToday: boolean;
   isSelected: boolean;
+  isFuture: boolean;   // 晚于今天
 
-  constructor(day: number, dateStr: string, isToday: boolean, isSelected: boolean) {
+  constructor(day: number, dateStr: string, isToday: boolean, isSelected: boolean,
+    isFuture: boolean = false) {
     this.day = day;
     this.dateStr = dateStr;
     this.isToday = isToday;
     this.isSelected = isSelected;
+    this.isFuture = isFuture;
   }
 }
 
@@ -250,7 +253,9 @@ struct CalendarPage {
     }
     for (let d = 1; d <= dayCount; d++) {
       const dateStr = this.formatDate(year, month, d);
-      cells.push(new CalendarCell(d, dateStr, dateStr === todayStr, dateStr === this.selectedDateStr));
+      // YYYY-MM-DD 按字典序比较即可判断是否晚于今天
+      cells.push(new CalendarCell(d, dateStr, dateStr === todayStr,
+        dateStr === this.selectedDateStr, dateStr > todayStr));
     }
     while (cells.length % 7 !== 0) {
       cells.push(new CalendarCell(0, 'blank-' + cells.length, false, false));
@@ -346,6 +351,10 @@ struct CalendarPage {
     if (hasMood) {
       return $r('app.color.on_mood');
     }
+    // 未来的日子用浅色弱化，提示还不能记手账
+    if (cell.isFuture) {
+      return $r('app.color.text_faint');
+    }
     if (cell.isToday) {
       return $r('app.color.primary');
     }
@@ -360,6 +369,9 @@ struct CalendarPage {
     let text = `${this.currentYear}年${this.currentMonth}月${cell.day}日`;
     if (cell.isToday) {
       text += '，今天';
+    }
+    if (cell.isFuture) {
+      text += '，未来日期，暂不能记手账';
     }
     const moods = this.getDayMoods(cell.dateStr);
     if (moods.length > 0) {
@@ -533,9 +545,15 @@ struct CalendarPage {
               color: cell.isToday ? $r('app.color.primary') : $r('app.color.orange_text')
             })
             .onClick(() => {
-              if (cell.day > 0) {
-                this.goDetail(cell.dateStr);
+              if (cell.day <= 0) {
+                return;
               }
+              // 今天之后的日子还没有到，不进入详情页，也不允许添加手账
+              if (cell.isFuture) {
+                promptAction.showToast({ message: '这一天还没到，暂时不能记手账' });
+                return;
+              }
+              this.goDetail(cell.dateStr);
             })
           }
         }, (cell: CalendarCell) => cell.dateStr + '|' + this.getDayMoods(cell.dateStr).join(','))
