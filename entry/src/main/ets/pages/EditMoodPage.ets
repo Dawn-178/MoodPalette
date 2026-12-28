@@ -98,12 +98,15 @@ struct EditMoodPage {
       promptAction.showToast({ message: '相册权限被拒绝，无法选择图片' });
       return;
     }
-    // 沙箱图片不是相册 URI，不能作为预选项传给选择器；只预选本次新选的相册临时图
+    // 沙箱图片不能直接作为预选项，用保存时记录的相册原图 URI 去预选；
+    // 本次编辑中新选的相册临时图本身就可以直接预选
     const localOnes: string[] = [];
+    const localOrigins: string[] = [];   // 与 localOnes 下标一一对应，空串表示没有来源记录
     const galleryOnes: string[] = [];
     this.imageList.forEach((u: string) => {
       if (ImageUtil.isLocalImage(context, u)) {
         localOnes.push(u);
+        localOrigins.push(ImageUtil.getOriginUri(context, u));
       } else {
         galleryOnes.push(u);
       }
@@ -113,21 +116,31 @@ struct EditMoodPage {
       promptAction.showToast({ message: `已有图片已达 ${MAX_IMAGES} 张上限，可先点 × 删除` });
       return;
     }
+    const preselect: string[] = galleryOnes.slice();
+    localOrigins.forEach((origin: string) => {
+      if (origin.length > 0 && preselect.indexOf(origin) < 0) {
+        preselect.push(origin);
+      }
+    });
     try {
       const picker = new photoAccessHelper.PhotoViewPicker();
       const options = new photoAccessHelper.PhotoSelectOptions();
       options.MIMEType = photoAccessHelper.PhotoViewMIMETypes.IMAGE_TYPE;
-      // 剩余可选名额 = 3 - 已存在的沙箱图片数
-      options.maxSelectNumber = remain;
-      // 已存在的相册临时图作为预选传入：相册中这些照片右上角圆框默认已勾选
-      if (galleryOnes.length > 0) {
-        options.preselectedUris = galleryOnes.slice();
+      // 预选的旧图也占选择器里的名额，所以上限要加上预选数量，最多不超过 MAX_IMAGES
+      const limit = remain + preselect.length;
+      options.maxSelectNumber = limit < MAX_IMAGES ? limit : MAX_IMAGES;
+      if (preselect.length > 0) {
+        options.preselectedUris = preselect.slice();
       }
       const result = await picker.select(options);
       if (result.photoUris !== undefined && result.photoUris.length > 0) {
-        // 保留已有沙箱图片，再合并本次选择的相册图片
+        // 先保留已有沙箱图片；选择器返回的预选原图跳过（沙箱版已在列表里），
+        // 本次新选的相册图追加进来，总数不超过上限
         const next: string[] = localOnes.slice();
         result.photoUris.forEach((u: string) => {
+          if (localOrigins.indexOf(u) >= 0) {
+            return;
+          }
           if (next.indexOf(u) < 0 && next.length < MAX_IMAGES) {
             next.push(u);
           }
