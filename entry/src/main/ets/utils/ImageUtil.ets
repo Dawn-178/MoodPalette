@@ -55,24 +55,24 @@ export class ImageUtil {
       return uri;
     }
     const dir = ImageUtil.imageDir(context);
-    if (!fileIo.accessSync(dir)) {
-      fileIo.mkdirSync(dir);
+    if (!(await fileIo.access(dir))) {
+      await fileIo.mkdir(dir);
     }
     const ext = ImageUtil.guessExt(uri);
     const stamp = new Date().getTime();
     const rand = Math.floor(Math.random() * 100000);
     const destPath = `${dir}/img_${stamp}_${rand}${ext}`;
-    const srcFile = fileIo.openSync(uri, fileIo.OpenMode.READ_ONLY);
-    let dstFile: fileIo.File | null = null;
+    const srcFile: fileIo.File = await fileIo.open(uri, fileIo.OpenMode.READ_ONLY);
     try {
-      dstFile = fileIo.openSync(destPath,
+      const dstFile: fileIo.File = await fileIo.open(destPath,
         fileIo.OpenMode.CREATE | fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.TRUNC);
-      fileIo.copyFileSync(srcFile.fd, dstFile.fd);
-    } finally {
-      fileIo.closeSync(srcFile);
-      if (dstFile !== null) {
-        fileIo.closeSync(dstFile);
+      try {
+        await fileIo.copyFile(srcFile.fd, dstFile.fd);
+      } finally {
+        await fileIo.close(dstFile);
       }
+    } finally {
+      await fileIo.close(srcFile);
     }
     return 'file://' + destPath;
   }

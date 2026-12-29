@@ -12,11 +12,11 @@ export class FileUtil {
     if (uris === undefined || uris.length === 0 || uris[0].length === 0) {
       return '';
     }
-    const file = fileIo.openSync(uris[0], fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.TRUNC);
+    const file: fileIo.File = await fileIo.open(uris[0], fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.TRUNC);
     try {
-      fileIo.writeSync(file.fd, content);
+      await fileIo.write(file.fd, content);
     } finally {
-      fileIo.closeSync(file);
+      await fileIo.close(file);
     }
     return uris[0];
   }
